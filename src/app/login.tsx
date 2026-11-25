@@ -53,7 +53,6 @@ export default function Login() {
       return router.replace('/home');
     }
     const cid = await chooseEvent();
-    if (p.next === 'create') return router.replace('/admin/create');
     router.replace(cid ? '/home' : '/welcome');
   }
   async function resend(channel: 'whatsapp' | 'sms') {
@@ -112,7 +111,7 @@ export default function Login() {
         </View>
 
         <View style={{ flex: 1 }} />
-        <Button label={busy ? t('login.verifying') : t(pending.next === 'create' ? 'login.verifyCreate' : 'login.verify')} loading={busy} disabled={code.length !== LEN} onPress={() => verify()} />
+        <Button label={busy ? t('login.verifying') : t('login.verify')} loading={busy} disabled={code.length !== LEN} onPress={() => verify()} />
         <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('login.stay')}</Txt>
       </View>
     </KeyboardAvoidingView>

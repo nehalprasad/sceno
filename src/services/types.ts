@@ -103,4 +103,3 @@ export interface PickedAsset { uri: string; width: number; height: number; taken
 /** id: a fixed photo id so retries are idempotent. onProgress: 0..1 of the file upload. */
 export interface UploadOpts { id?: string; onProgress?: (fraction: number) => void }
 export interface AdminStats { guests: number; photos: number; uploaders: number; waiting: number; removed: number; notJoined: number; pending?: number }
-export interface NewCelebration { name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] }

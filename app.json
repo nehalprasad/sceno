@@ -74,6 +74,12 @@
         }
       ]
     ],
-    "scheme": "sceno"
+    "scheme": "sceno",
+    "extra": {
+      "contact": {
+        "whatsapp": "919999999999",
+        "email": "hello@sceno.app"
+      }
+    }
   }
 }

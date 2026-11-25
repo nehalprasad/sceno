@@ -66,7 +66,7 @@ const en = {
     resendReady: "Didn't get it? Send it again.",
     resendWhatsApp: 'Resend on WhatsApp',
     sendSms: 'Send by SMS',
-    verify: 'Verify and join', verifyCreate: 'Verify and continue',
+    verify: 'Verify and join',
     verifying: 'Checking…',
     stay: "You'll stay signed in on this phone for 90 days.",
     errCode: "That code didn't match. Check the latest message and try again.",

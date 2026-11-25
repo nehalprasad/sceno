@@ -28,7 +28,7 @@ export default function Scan() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TopBar />
         <View style={{ paddingTop: 16, gap: 16, flex: 1 }}>
-          <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header">{t('welcome.invite')}</Txt>
+          <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header">{t('welcome.scan')}</Txt>
 
           <View style={styles.camera}>
             {perm?.granted ? (

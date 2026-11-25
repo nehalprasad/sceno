@@ -31,13 +31,13 @@ async function expectDenied(name, fn) {
 }
 
 let n = 0;
-async function as(uid) {
+async function as(uid, claims) {
   const app = initializeApp({ apiKey: 'demo-key', projectId, storageBucket: 'demo-sceno.appspot.com' }, `t${n++}`);
   const auth = getAuth(app); connectAuthEmulator(auth, 'http://127.0.0.1:9098', { disableWarnings: true });
   const db = getFirestore(app); connectFirestoreEmulator(db, '127.0.0.1', 8085);
   const fns = getFunctions(app, 'asia-south1'); connectFunctionsEmulator(fns, '127.0.0.1', 5011);
   const st = getStorage(app); connectStorageEmulator(st, '127.0.0.1', 9198);
-  if (uid) await signInWithCustomToken(auth, await admin.auth.getAuth().createCustomToken(uid));
+  if (uid) await signInWithCustomToken(auth, await admin.auth.getAuth().createCustomToken(uid, claims));
   return { app, db, fns, st, call: (name, data) => httpsCallable(fns, name)(data) };
 }
 
@@ -123,24 +123,49 @@ async function main() {
     if (r !== 1) throw new Error(`reported ${r}`);
   });
 
-  console.log('\nAdmin (Nehal)');
-  const nehal = await as('nehal');
+  console.log('\nWedding creation (Representatives only)');
+  await expectDenied('a signed-in non-Representative cannot create a Wedding', () => priya.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] }));
+  await expectDenied('an admin of another Wedding is not a Representative', async () => (await as('meera')).call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] }));
+
+  console.log('\nAdmin (Nehal, a Representative)');
+  const nehal = await as('nehal', { representative: true });
   let newId;
-  await expectOk('creates a wedding with only the ticked parts, on the chosen day, time not set, unique ids', async () => {
+  await expectOk('a Representative creates a Wedding with only the ticked functions, on the chosen day, time not set, unique ids', async () => {
     const day = new Date(2026, 11, 3, 16).toISOString();
-    const r = await nehal.call('createCelebration', { kind: 'wedding', name: 'Riya & Dev', city: 'Goa', private: true, startsAt: day, parts: ['Haldi', 'Pheras'] });
+    const r = await nehal.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', private: true, startsAt: day, functions: ['Haldi', 'Pheras'], adminPhones: [] });
     newId = r.data.id;
     const subs = await adb.collection(`celebrations/${newId}/subEvents`).get();
     const me = await adb.doc(`celebrations/${newId}/members/nehal`).get();
+    const w = await adb.doc(`celebrations/${newId}`).get();
+    if (w.get('title.en') !== 'Riya & Dev' || w.get('representativeId') !== 'nehal') throw new Error(JSON.stringify(w.data()));
     if (subs.size !== 2 || me.get('role') !== 'admin') throw new Error(`subs ${subs.size}, role ${me.get('role')}`);
     if (subs.docs.some((d) => !d.get('timeTbd') || d.get('startsAt').toDate().toISOString() !== day)) throw new Error('dates or timeTbd wrong');
     if (!subs.docs.find((d) => d.get('name') === 'Pheras')?.get('private')) throw new Error('Pheras not private');
     if (subs.docs.some((d) => ['haldi', 'pheras'].includes(d.id))) throw new Error('part ids must be unique, not names');
   });
   await expectOk('a wedding with nothing ticked gets one "Wedding day" part', async () => {
-    const r = await nehal.call('createCelebration', { kind: 'wedding', name: 'Solo test', city: 'Goa', private: false, startsAt: new Date(2026, 11, 3).toISOString(), parts: [] });
+    const r = await nehal.call('createCelebration', { couple: ['Solo', 'Test'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] });
     const subs = await adb.collection(`celebrations/${r.data.id}/subEvents`).get();
     if (subs.size !== 1 || subs.docs[0].get('name') !== 'Wedding day') throw new Error(subs.docs.map((d) => d.get('name')).join(','));
+  });
+  await expectOk('the admins\' phone numbers become admins of the new Wedding (existing and new people)', async () => {
+    const fresh = '+919811100001';
+    await admin.auth.getAuth().getUserByPhoneNumber(fresh).then((u) => admin.auth.getAuth().deleteUser(u.uid), () => {});
+    const r = await nehal.call('createCelebration', { couple: ['Asha', 'Kabir'], city: 'Jaipur', startsAt: new Date(2026, 11, 5).toISOString(), functions: ['Sangeet'], adminPhones: ['+919833333333', fresh] });
+    const ms = await adb.collection(`celebrations/${r.data.id}/members`).where('role', '==', 'admin').get();
+    const phones = ms.docs.map((d) => d.get('phone')).sort();
+    if (!phones.includes('+919833333333') || !phones.includes(fresh)) throw new Error(phones.join(','));
+    const u = await admin.auth.getAuth().getUserByPhoneNumber(fresh);
+    if (!ms.docs.some((d) => d.id === u.uid)) throw new Error('new admin not keyed by their uid');
+    if ((await adb.doc(`celebrations/${r.data.id}`).get()).get('stats.guests') !== ms.size) throw new Error('guest count');
+  });
+  await expectOk('a bad admin phone number is refused', async () => {
+    const e = await nehal.call('createCelebration', { couple: ['A', 'B'], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: ['98765'] }).then(() => null, (x) => x);
+    if (!String(e?.message).startsWith('phone')) throw new Error(String(e?.message ?? 'allowed'));
+  });
+  await expectOk('both names of the Couple are required', async () => {
+    const e = await nehal.call('createCelebration', { couple: ['Riya', ' '], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: [] }).then(() => null, (x) => x);
+    if (!String(e?.message).startsWith('couple')) throw new Error(String(e?.message ?? 'allowed'));
   });
   await expectOk('new event shows up in "My events" (collection-group query, as the app does)', async () => {
     const s = await getDocs(query(collectionGroup(nehal.db, 'members'), where('uid', '==', 'nehal')));

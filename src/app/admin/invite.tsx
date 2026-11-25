@@ -82,7 +82,7 @@ export default function Invite() {
         <Txt font="bodySemi" size={14}>{t('invite.yours')}</Txt>
         <View style={styles.opts} accessibilityRole="radiogroup">
           {opt('card', 'images', t('invite.card'), t('invite.cardSub'))}
-          {opt('video', 'camera', t('invite.video'), media === 'video' ? t('invite.videoSub') : t('create.videoSub'))}
+          {opt('video', 'camera', t('invite.video'), media === 'video' ? t('invite.videoSub') : t('invite.videoMax'))}
           {opt('none', 'sparkle', t('invite.none'), t('invite.noneSub'))}
         </View>
 

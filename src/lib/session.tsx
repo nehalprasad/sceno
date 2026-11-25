@@ -7,8 +7,8 @@ import type { WaLoginStart } from '@/services/types';
 
 const EVENT_KEY = 'celebration.v1';
 
-/** Where sign-in should lead: join an invited event, or start creating one. */
-export type AfterSignIn = { joinId?: string; invite?: string; next?: 'create' };
+/** Where sign-in should lead: into the Wedding of an invite link, or to the person's Weddings. */
+export type AfterSignIn = { joinId?: string; invite?: string };
 
 type Session = {
   ready: boolean;

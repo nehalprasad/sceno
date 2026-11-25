@@ -185,32 +185,65 @@ async function claimJoinCode(slug: string, cid: string): Promise<string> {
   return cid;
 }
 
-export const createCelebration = onCall(async (req) => {
+/** Representatives carry the Auth custom claim `representative: true` (scripts/make-representative.mjs). */
+function requireRepresentative(req: CallableRequest): string {
   const uid = signedIn(req);
-  const { name, city, private: priv, startsAt, endsAt, parts } = req.data as { name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] };
-  const title = String(name || '').trim().slice(0, 80);
-  if (!title) throw new HttpsError('invalid-argument', 'name');
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'event';
-  // Random id underneath; the link uses a readable code from the name ("ishan-pinki"), numbered if taken.
+  if (req.auth?.token.representative !== true) throw new HttpsError('permission-denied', 'not_representative');
+  return uid;
+}
+
+/** The Auth user for a phone number, created if they have never signed in. */
+async function uidForPhone(phone: string): Promise<{ uid: string; name: string }> {
+  const auth = getAuth();
+  const user = await auth.getUserByPhoneNumber(phone).catch(() => auth.createUser({ phoneNumber: phone }));
+  const uref = db.doc(`users/${user.uid}`);
+  const u = await uref.get();
+  if (!u.exists) await uref.set({ name: '', phone });
+  return { uid: user.uid, name: u.get('name') ?? '' };
+}
+
+/**
+ * A Representative creates a Wedding (scripts/create-wedding.mjs until the web tool, decision 09).
+ * The Representative and every admin phone become admins; the Couple does no setup.
+ */
+export const createCelebration = onCall(async (req) => {
+  const uid = requireRepresentative(req);
+  const { couple, city, private: priv, startsAt, endsAt, functions, adminPhones } = req.data as {
+    couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: string[]; adminPhones?: string[];
+  };
+  const names = Array.isArray(couple) ? couple.map((n) => String(n ?? '').trim().slice(0, 40)) : [];
+  if (names.length !== 2 || names.some((n) => !n)) throw new HttpsError('invalid-argument', 'couple');
+  const phones = [...new Set((Array.isArray(adminPhones) ? adminPhones : []).map((p) => String(p).replace(/[\s-]/g, '')))];
+  if (phones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new HttpsError('invalid-argument', 'phone');
+  const title = names.join(' & ');
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'wedding';
+  // Random id underneath; the link uses a readable code from the names ("riya-dev"), numbered if taken.
   const cref = db.collection('celebrations').doc();
   const joinCode = await claimJoinCode(slug, cref.id);
   const parsed = startsAt ? new Date(startsAt) : null;
   const start = parsed && !isNaN(parsed.getTime()) ? parsed : new Date(Date.now() + 30 * 86400000);
-  // The app sends 11:59 PM on the chosen day (the phone's time zone), so a one-day event stays one day.
+  // The caller sends 11:59 PM on the chosen day, so a one-day Wedding stays one day.
   const sentEnd = endsAt ? new Date(endsAt).getTime() : NaN;
   const endsMs = sentEnd > start.getTime() && sentEnd - start.getTime() <= 86400000 ? sentEnd : start.getTime() + 5 * 3600000;
   const me = (await db.doc(`users/${uid}`).get()).data() ?? {};
+  const admins = new Map<string, { name: string; phone: string }>([[uid, { name: me.name ?? '', phone: me.phone ?? '' }]]);
+  for (const phone of phones) {
+    const a = await uidForPhone(phone);
+    if (!admins.has(a.uid)) admins.set(a.uid, { name: a.name, phone });
+  }
   const b = db.batch();
   b.set(cref, {
     kind: 'wedding', title: { en: title }, city: { en: String(city || '').trim() }, venue: { en: String(city || '').trim() },
     startsAt: Timestamp.fromDate(start), endsAt: Timestamp.fromMillis(endsMs),
-    coverAccent: '#7A1E2C', ownerId: uid, joinCode, published: false, private: !!priv,
-    stats: { guests: 1, photos: 0, uploaders: 0, reported: 0 }, createdAt: FieldValue.serverTimestamp(),
+    coverAccent: '#7A1E2C', ownerId: uid, representativeId: uid, joinCode, published: false, private: !!priv,
+    stats: { guests: admins.size, photos: 0, uploaders: 0, reported: 0 }, createdAt: FieldValue.serverTimestamp(),
   });
-  b.set(cref.collection('members').doc(uid), { uid, name: me.name ?? '', phone: me.phone ?? '', relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
-  // Only the functions ticked at creation, all on the chosen day with the time left to set.
-  // Nothing ticked = one "Wedding day" function. No invented dates or times.
-  const picked = WEDDING.filter((s) => Array.isArray(parts) && parts.includes(s.name));
+  for (const [id, a] of admins) {
+    b.set(cref.collection('members').doc(id), { uid: id, name: a.name, phone: a.phone, relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
+  }
+  // Only the functions named, all on the chosen day with the time left to set.
+  // None named = one "Wedding day" function. No invented dates or times.
+  const picked = WEDDING.filter((s) => Array.isArray(functions) && functions.includes(s.name));
   const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4' }];
   for (const s of list) {
     b.set(cref.collection('subEvents').doc(), {
@@ -219,6 +252,7 @@ export const createCelebration = onCall(async (req) => {
     });
   }
   await b.commit();
+  console.log('createCelebration', { representative: uid, weddingId: cref.id, admins: admins.size });
   return { id: cref.id };
 });
 

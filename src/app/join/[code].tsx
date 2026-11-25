@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Button, Txt, useAsync } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { dateRange } from '@/lib/dates';
+import { NO_WEDDING } from '@/lib/gatePass';
 import { useSession } from '@/lib/session';
 import { auth, events } from '@/services';
 import { colors, radius } from '@/theme';
@@ -23,7 +24,7 @@ export default function Join() {
   const { t, l } = useLang();
   const insets = useSafeAreaInsets();
   const { setUser, setCelebrationId } = useSession();
-  const { data: c } = useAsync(() => events.byInvite(code ?? '').catch(() => undefined), [code]);
+  const { data: c } = useAsync(() => (code && code !== NO_WEDDING ? events.byInvite(code).catch(() => undefined) : Promise.resolve(undefined)), [code]);
   const [pass, setPass] = useState(clean(p ?? ''));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);

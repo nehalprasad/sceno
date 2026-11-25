@@ -1,6 +1,6 @@
 /** Services for guests, notifications, moderation, uploads and admin. Mock-backed; Firebase swaps in via ./firebase. */
 import { celebrations, MOCK_NOW, photos, subEvents } from './data';
-import type { SubEventInput, InviteUpdate, PartCoverUpdate, AdminStats, Celebration, Guest, NewCelebration, Notice, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent } from '../types';
+import type { SubEventInput, InviteUpdate, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent } from '../types';
 
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 
@@ -74,21 +74,6 @@ export const admin = {
     return { guests: 0, photos: photos.filter((p) => !p.hidden).length, uploaders: new Set(photos.map((p) => p.uploadedBy.id)).size, waiting: 0, pending: 0, removed: removed.length, notJoined: guests.filter((g) => !g.joined).length };
   },
   async publish(celebrationId: string) { await wait(500); const c = celebrations.find((x) => x.id === celebrationId); if (c) c.published = true; },
-  async create(input: NewCelebration): Promise<Celebration> {
-    await wait(500);
-    const id = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `event-${Date.now()}`;
-    const start = input.startsAt ? new Date(input.startsAt) : new Date(MOCK_NOW.getTime() + 30 * 86400000);
-    const c: Celebration = { id, title: { en: input.name }, city: { en: input.city }, venue: { en: input.city }, startsAt: start.toISOString(),
-      endsAt: input.endsAt ?? new Date(start.getTime() + 5 * 3600000).toISOString(), coverAccent: '#7A1E2C', myRole: 'admin', published: false, kind: 'wedding' };
-    celebrations.unshift(c);
-    const presets: [string, string][] = [['Mehendi', '#A3B57A'], ['Haldi', '#F2C14E'], ['Sangeet', '#C9A9E0'], ['Pheras', '#E8A0B4'], ['Reception', '#D9B8BD']];
-    const picked = presets.filter(([n]) => input.parts?.includes(n));
-    for (const [name, accent] of picked.length ? picked : [['Wedding day', '#E8A0B4'] as [string, string]]) {
-      subEvents.push({ id: `${id}-${name.toLowerCase().replace(/\s+/g, '-')}`, celebrationId: id, name, startsAt: start.toISOString(), place: { en: input.city },
-        accent, private: name === 'Pheras' && input.private, photoCount: 0, guestCount: 0, timeTbd: true });
-    }
-    return c;
-  },
   async saveSubEvent(celebrationId: string, input: SubEventInput, id?: string): Promise<string> {
     await wait(300);
     const existing = id ? subEvents.find((s) => s.id === id) : undefined;

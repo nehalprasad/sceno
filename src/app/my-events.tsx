@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Txt, useAsync } from '@/components/ui';
+import { Txt, useAsync } from '@/components/ui';
 import { Page, TopBar } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { dateRange } from '@/lib/dates';
@@ -55,8 +55,7 @@ export default function MyEvents() {
 
   return (
     <Page>
-      <TopBar left={<Txt font="display" size={34} accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>{t('myEvents.title')}</Txt>}
-        right={<Button label={t('myEvents.newEvent')} height={44} size={14} onPress={() => router.push('/admin/create')} />} />
+      <TopBar left={<Txt font="display" size={34} accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>{t('myEvents.title')}</Txt>} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 14, gap: 14, paddingBottom: 32 }}>
         {live.length ? <Txt font="bodySemi" size={12} color={colors.muted} style={styles.h}>{t('myEvents.now')} · {live.length}</Txt> : null}
         {live.map(hero)}

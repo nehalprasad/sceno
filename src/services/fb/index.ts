@@ -23,7 +23,7 @@ import { onAuthStateChanged, signInAnonymously, signInWithCustomToken, signOut a
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fb } from '../firebase';
 import type {
-  SubEventInput, InviteUpdate, InviteMedia, PartCoverUpdate, AdminStats, Celebration, Guest, NewCelebration, Notice, OtpChannelResult, WaLoginStart, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent, User,
+  SubEventInput, InviteUpdate, InviteMedia, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, OtpChannelResult, WaLoginStart, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent, User,
 } from '../types';
 
 const iso = (v: unknown): string => (v instanceof Timestamp ? v.toDate().toISOString() : typeof v === 'string' ? v : new Date().toISOString());
@@ -381,10 +381,6 @@ export const admin = {
   },
   async publish(celebrationId: string) {
     await call<{ celebrationId: string }, unknown>('publishStory')({ celebrationId });
-  },
-  async create(input: NewCelebration): Promise<Celebration> {
-    const r = await call<NewCelebration, { id: string }>('createCelebration')(input);
-    return (await events.get(r.data.id))!;
   },
   async saveSubEvent(celebrationId: string, input: SubEventInput, id?: string): Promise<string> {
     const data = {

@@ -1,14 +1,19 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Icon, IconName, LangToggle, Txt } from '@/components/ui';
 import { useLang } from '@/i18n';
+import { contact } from '@/lib/contact';
+import { NO_WEDDING } from '@/lib/gatePass';
 import { useSession } from '@/lib/session';
 import { auth } from '@/services';
 import { colors, radius } from '@/theme';
 
-/** First screen when the app is opened without an invite link (or by a signed-in person with no events). */
+/**
+ * First screen when the app is opened without a Gate pass link (or by a signed-in person with no Weddings).
+ * Weddings are made by a Representative, never in the app.
+ */
 export default function Welcome() {
   const { t } = useLang();
   const insets = useSafeAreaInsets();
@@ -40,8 +45,12 @@ export default function Welcome() {
         </View>
       </View>
       <View style={[styles.body, { paddingBottom: insets.bottom + 20 }]}>
-        {choice('plus', t('welcome.create'), t('welcome.createSub'), () => router.push(user ? '/admin/create' : { pathname: '/signin', params: { next: 'create' } }), true)}
-        {choice('qr', t('welcome.invite'), t('welcome.inviteSub'), () => router.push('/scan'))}
+        {choice('qr', t('welcome.gatePass'), t('welcome.gatePassSub'), () => router.push({ pathname: '/join/[code]', params: { code: NO_WEDDING } }), true)}
+        {choice('message', t('welcome.contact'), t('welcome.contactSub'), () => Alert.alert(t('welcome.contact'), t('welcome.contactSub'), [
+          { text: t('welcome.contactWhatsApp'), onPress: () => Linking.openURL(contact.whatsapp(t('welcome.contactMessage'))) },
+          { text: t('welcome.contactEmail'), onPress: () => Linking.openURL(contact.email(t('welcome.contactMessage'))) },
+          { text: t('common.cancel'), style: 'cancel' },
+        ]))}
         {!user ? (
           <Pressable onPress={() => router.push('/signin')} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', padding: 8 }}>
             <Txt size={14} color={colors.muted}>{t('welcome.haveAccount')} <Txt font="bodySemi" size={14} color={colors.maroon}>{t('welcome.signIn')}</Txt></Txt>
