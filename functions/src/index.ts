@@ -163,11 +163,22 @@ export const deleteAccount = onCall(async (req) => {
 
 // ---------- Celebrations ----------
 const WEDDING = [
-  { name: 'Mehendi', accent: '#A3B57A', offsetH: 0, hours: 5 },
-  { name: 'Haldi', accent: '#F2C14E', offsetH: 18, hours: 3 },
-  { name: 'Sangeet', accent: '#C9A9E0', offsetH: 27.5, hours: 0 },
-  { name: 'Pheras', accent: '#E8A0B4', offsetH: 41, hours: 2.5 },
-  { name: 'Reception', accent: '#D9B8BD', offsetH: 52, hours: 0 },
+  { name: 'Roka', accent: '#E0B084', offsetH: 0, hours: 3 },
+  { name: 'Sagai', accent: '#D4A5A5', offsetH: 6, hours: 3 },
+  { name: 'Tilak', accent: '#E89F5C', offsetH: 12, hours: 3 },
+  { name: 'Ganesh Puja', accent: '#F0A040', offsetH: 18, hours: 3 },
+  { name: 'Mata ki Chowki', accent: '#D9534F', offsetH: 24, hours: 3 },
+  { name: 'Chooda', accent: '#C0392B', offsetH: 30, hours: 3 },
+  { name: 'Haldi', accent: '#F2C14E', offsetH: 36, hours: 3 },
+  { name: 'Mehendi', accent: '#A3B57A', offsetH: 42, hours: 3 },
+  { name: 'Sangeet', accent: '#C9A9E0', offsetH: 48, hours: 3 },
+  { name: 'Cocktail', accent: '#6C8EBF', offsetH: 54, hours: 3 },
+  { name: 'Baraat', accent: '#E07A5F', offsetH: 60, hours: 3 },
+  { name: 'Jaimala', accent: '#F4A6B8', offsetH: 66, hours: 3 },
+  { name: 'Pheras', accent: '#E8A0B4', offsetH: 72, hours: 3 },
+  { name: 'Vidaai', accent: '#B5838D', offsetH: 78, hours: 3 },
+  { name: 'Reception', accent: '#D9B8BD', offsetH: 84, hours: 3 },
+  { name: 'Grih Pravesh', accent: '#9CAF88', offsetH: 90, hours: 3 },
 ];
 
 /** A function to create: a name, or a name with its start time (ISO) and venue (shared/wedding.mjs). */

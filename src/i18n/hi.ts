@@ -2,7 +2,7 @@ import type { Strings } from './en';
 
 // Event names (Haldi, Mehendi, Sangeet…) are data, not strings: they stay as entered by the host.
 const hi: Strings = {
-  parts: { weddingDay: 'शादी का दिन' },
+  parts: { weddingDay: 'शादी का दिन', roka: 'रोका', sagai: 'सगाई', tilak: 'तिलक', ganeshPuja: 'गणेश पूजा', mataKiChowki: 'माता की चौकी', chooda: 'चूड़ा', haldi: 'हल्दी', mehendi: 'मेहंदी', sangeet: 'संगीत', cocktail: 'कॉकटेल', baraat: 'बारात', jaimala: 'जयमाला', pheras: 'फेरे', vidaai: 'विदाई', reception: 'रिसेप्शन', grihPravesh: 'गृह प्रवेश' },
   common: {
     back: 'वापस',
     photos_one: '{{count}} फ़ोटो',

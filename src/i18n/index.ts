@@ -59,9 +59,25 @@ const langListeners = new Set<(l: Lang) => void>();
 /** e.g. the session saves the choice on the user doc so invites and notices can use it. */
 export const onLanguageChange = (f: (l: Lang) => void) => { langListeners.add(f); return () => { langListeners.delete(f); }; };
 
-/** Default part names the app creates; these get translated. Host-typed names (Haldi, Sangeet) never are. */
+/** Known wedding function names, shown in the viewer's language (हल्दी in Hindi). Names typed by hand stay as typed. */
 const DEFAULT_PARTS: Record<string, string> = {
   'Wedding day': 'weddingDay',
+  'Roka': 'roka',
+  'Sagai': 'sagai',
+  'Tilak': 'tilak',
+  'Ganesh Puja': 'ganeshPuja',
+  'Mata ki Chowki': 'mataKiChowki',
+  'Chooda': 'chooda',
+  'Haldi': 'haldi',
+  'Mehendi': 'mehendi',
+  'Sangeet': 'sangeet',
+  'Cocktail': 'cocktail',
+  'Baraat': 'baraat',
+  'Jaimala': 'jaimala',
+  'Pheras': 'pheras',
+  'Vidaai': 'vidaai',
+  'Reception': 'reception',
+  'Grih Pravesh': 'grihPravesh',
 };
 export function partName(t: Tfn, name: string) {
   const k = DEFAULT_PARTS[name];

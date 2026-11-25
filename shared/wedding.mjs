@@ -5,7 +5,7 @@
  */
 
 /** The functions createCelebration knows (its WEDDING list in functions/src/index.ts). */
-export const FUNCTIONS = ['Haldi', 'Mehendi', 'Sangeet', 'Pheras', 'Reception'];
+export const FUNCTIONS = ['Roka', 'Sagai', 'Tilak', 'Ganesh Puja', 'Mata ki Chowki', 'Chooda', 'Haldi', 'Mehendi', 'Sangeet', 'Cocktail', 'Baraat', 'Jaimala', 'Pheras', 'Vidaai', 'Reception', 'Grih Pravesh'];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;

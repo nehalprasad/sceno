@@ -7,7 +7,7 @@
  *     --city Goa --functions "Haldi,Sangeet,Pheras" --admins "+919811111111,+919822222222" [--passes 10] [--private]
  *
  * Emulators by default. For a real project set GCLOUD_PROJECT, GOOGLE_APPLICATION_CREDENTIALS and FIREBASE_API_KEY.
- * Functions: Mehendi, Haldi, Sangeet, Pheras, Reception (none = one "Wedding day").
+ * Functions: any of FUNCTIONS in shared/wedding.mjs (none = one "Wedding day").
  */
 import { parseArgs } from 'node:util';
 import { initializeApp } from 'firebase/app';

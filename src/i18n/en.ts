@@ -1,5 +1,5 @@
 const en = {
-  parts: { weddingDay: 'Wedding day' },
+  parts: { weddingDay: 'Wedding day', roka: 'Roka', sagai: 'Sagai', tilak: 'Tilak', ganeshPuja: 'Ganesh Puja', mataKiChowki: 'Mata ki Chowki', chooda: 'Chooda', haldi: 'Haldi', mehendi: 'Mehendi', sangeet: 'Sangeet', cocktail: 'Cocktail', baraat: 'Baraat', jaimala: 'Jaimala', pheras: 'Pheras', vidaai: 'Vidaai', reception: 'Reception', grihPravesh: 'Grih Pravesh' },
   common: {
     back: 'Back',
     photos_one: '{{count}} photo',
