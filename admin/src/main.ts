@@ -5,6 +5,8 @@ import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/700.css';
 import './style.css';
 import QRCode from 'qrcode';
+import flatpickr from 'flatpickr';
+import 'flatpickr/dist/flatpickr.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { createWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
@@ -81,7 +83,7 @@ function fnRow(name: string, i: number) {
   return `<div class="fn" data-fn="${esc(name)}">
     <label class="check"><input type="checkbox" id="fn${i}"> ${esc(name)}<span class="hi"> · ${esc(FUNCTIONS_HI[name] ?? '')}</span></label>
     <div class="fn-fields" hidden>
-      <div><label for="fnat${i}">Date and time</label><input id="fnat${i}" type="datetime-local"></div>
+      <div><label for="fnat${i}">Date and time</label><input id="fnat${i}" data-when placeholder="Pick a date and time"></div>
       <div><label for="fnv${i}">Venue</label><input id="fnv${i}" placeholder="Leave empty to use the city"></div>
     </div></div>`;
 }
@@ -97,10 +99,10 @@ function newView() {
   <form id="f" novalidate>
     <section class="panel"><h2>Couple</h2>
       <div class="grid2"><div><label for="c0">Name</label><input id="c0" autocomplete="off" autofocus></div><div><label for="c1">Name</label><input id="c1" autocomplete="off"></div></div>
-      <div class="grid3"><div><label for="from">First day</label><input id="from" type="date"></div><div><label for="to">Last day</label><input id="to" type="date"></div><div><label for="city">City</label><input id="city"></div></div>
+      <div class="grid2"><div><label for="dates">Wedding dates</label><input id="dates" placeholder="Pick the first and last day"><input type="hidden" id="from"><input type="hidden" id="to"></div><div><label for="city">City</label><input id="city"></div></div>
     </section>
     <section class="panel"><h2>Functions</h2><p class="note">Tick the ones this Wedding has. Leave the time empty if it isn’t fixed yet; the Couple’s admins can add it later.</p>
-      ${FUNCTIONS.map(fnRow).join('')}
+      <div class="fn-grid">${FUNCTIONS.map(fnRow).join('')}</div>
       <label class="check"><input type="checkbox" id="priv"> Pheras for family only</label>
     </section>
     <section class="panel"><h2>Admins</h2><p class="note">Phone numbers of the people who run the Wedding in the app with you, usually the Couple or their family.</p>
@@ -116,6 +118,20 @@ function newView() {
   app.querySelectorAll<HTMLElement>('.fn').forEach((row) => {
     const box = row.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     box.onchange = () => { row.querySelector<HTMLElement>('.fn-fields')!.hidden = !box.checked; };
+  });
+  // Calendars: one range for the Wedding, then each function's date and time inside it (12-hour).
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const whens = [...app.querySelectorAll<HTMLInputElement>('[data-when]')].map((el) => flatpickr(el, {
+    enableTime: true, time_24hr: false, minuteIncrement: 15, dateFormat: 'Y-m-d\\TH:i', altInput: true, altFormat: 'D j M, h:i K',
+  }));
+  flatpickr($<HTMLInputElement>('#dates'), {
+    mode: 'range', dateFormat: 'Y-m-d', altInput: true, altFormat: 'j M Y', minDate: 'today',
+    onChange: (sel) => {
+      $<HTMLInputElement>('#from').value = sel[0] ? ymd(sel[0]) : '';
+      $<HTMLInputElement>('#to').value = sel[1] ? ymd(sel[1]) : sel[0] ? ymd(sel[0]) : '';
+      const end = sel[1] ?? sel[0];
+      whens.forEach((w) => { w.set('minDate', sel[0] ?? null); w.set('maxDate', end ? new Date(end.getTime() + 86399999) : null); if (sel[0]) w.jumpToDate(sel[0]); });
+    },
   });
   let n = 1;
   $('#addAdmin').onclick = () => { $('#admins').insertAdjacentHTML('beforeend', adminInput(n)); $<HTMLInputElement>(`#ad${n++}`).focus(); };

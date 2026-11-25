@@ -49,10 +49,31 @@ input[type=checkbox] { accent-color: var(--maroon); width: 18px; height: 18px; m
 .grid2, .grid3 { display: grid; gap: 0 14px; }
 .grid2 { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .grid3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.fn { padding: 12px 0; border-top: 1px solid var(--line); }
-.fn:first-of-type { border-top: 0; }
-.fn + .check { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-.fn-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 14px; padding-left: 28px; }
+.fn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.fn { border: 1px solid var(--line); border-radius: var(--r-field); background: #fff; padding: 10px 12px; }
+.fn .check { font-size: 14.5px; }
+.fn .hi { color: var(--muted); font-weight: 400; }
+.fn:has(input[type=checkbox]:checked) { grid-column: 1 / -1; border-color: var(--maroon); background: #FFF9F4; }
+.fn-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; padding-left: 28px; }
+.fn-fields label { margin-top: 10px; }
+.fn-grid + .check { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.grid2 > div > label:first-child, .grid3 > div > label:first-child { margin-top: 0; }
+.grid2 + .grid2, .grid2 + .grid3 { margin-top: 12px; }
+
+/* Calendar in Sceno's colours */
+.flatpickr-calendar { font-family: var(--body); border-radius: 14px; box-shadow: 0 12px 32px rgba(42,26,20,.16); border: 1px solid var(--line); }
+.flatpickr-months .flatpickr-month, .flatpickr-weekdays, span.flatpickr-weekday { background: var(--maroon); color: var(--ivory); fill: var(--ivory); }
+.flatpickr-months .flatpickr-prev-month, .flatpickr-months .flatpickr-next-month { color: var(--ivory); fill: var(--ivory); }
+.flatpickr-months .flatpickr-prev-month:hover svg, .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--marigold); }
+.flatpickr-current-month .flatpickr-monthDropdown-months, .flatpickr-current-month input.cur-year { color: var(--ivory); font-weight: 600; }
+.flatpickr-current-month .flatpickr-monthDropdown-months option { color: var(--ink); }
+.flatpickr-day.selected, .flatpickr-day.startRange, .flatpickr-day.endRange, .flatpickr-day.selected:hover, .flatpickr-day.startRange:hover, .flatpickr-day.endRange:hover { background: var(--maroon); border-color: var(--maroon); color: var(--ivory); }
+.flatpickr-day.inRange { background: #F6E3E1; border-color: #F6E3E1; box-shadow: -5px 0 0 #F6E3E1, 5px 0 0 #F6E3E1; }
+.flatpickr-day.today { border-color: var(--marigold); }
+.flatpickr-day:hover { background: #F3E9D9; border-color: #F3E9D9; }
+.flatpickr-calendar.arrowTop::after { border-bottom-color: var(--maroon); }
+.flatpickr-time input:hover, .flatpickr-time .flatpickr-am-pm:hover, .flatpickr-time input:focus { background: #F3E9D9; }
+input.flatpickr-input[readonly] { cursor: pointer; background: #fff; }
 .admin-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; max-width: 420px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
