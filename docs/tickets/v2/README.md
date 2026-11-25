@@ -14,3 +14,6 @@ Run one ticket per session, in order. Take no screenshots unless the user asks.
 | 06 | [Two pages: Home and Profile](06-two-pages.md) |
 | 07 | [One Pass code per Wedding](07-one-pass-code.md) (not doing) |
 | 08 | [Gate pass by scan or QR image](08-scan-or-upload-qr.md) |
+| 09 | [Edit a Wedding on the website](09-website-edit.md) |
+| 10 | [Photos and Guests on the website](10-website-photos-guests.md) |
+| 11 | [Remove admin from the app](11-remove-app-admin.md) |
