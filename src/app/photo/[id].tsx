@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, Button, Center, LangToggle, Txt, useAsync } from '@/components/ui';
+import { BackButton, Center, LangToggle, Txt, useAsync } from '@/components/ui';
 import { Toast, useToast } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { dayMonth, hhmm } from '@/lib/dates';
@@ -34,7 +34,7 @@ export default function PhotoViewer() {
   const i = Math.min(index ?? start, list.length - 1);
   const p = list[i];
   const isAdmin = c?.myRole === 'admin' || c?.myRole === 'coadmin';
-  const stageH = height - insets.top - insets.bottom - 280;
+  const stageH = height - insets.top - insets.bottom - (isAdmin ? 330 : 270);
 
   async function download() {
     const perm = await MediaLibrary.requestPermissionsAsync(true);
@@ -52,7 +52,7 @@ export default function PhotoViewer() {
       <StatusBar style="light" />
       <View style={styles.top}>
         <BackButton icon="close" dark />
-        <Txt font="bodySemi" size={14} color={colors.ivory} style={{ fontVariant: ['tabular-nums'] }}>{t('photo.counter', { n: i + 1, total: list.length })}</Txt>
+        <Txt font="bodySemi" size={14} color="#EFD28A" style={{ fontVariant: ['tabular-nums'] }}>{t('photo.counter', { n: i + 1, total: list.length })}</Txt>
         <LangToggle />
       </View>
 
@@ -68,39 +68,49 @@ export default function PhotoViewer() {
           </View>
         )}
       />
-      <Txt size={12} color="#B9A99D" style={{ textAlign: 'center', marginTop: 8 }}>{t('photo.swipe')}</Txt>
+      <Txt size={12} color="rgba(251,246,238,0.6)" style={{ textAlign: 'center', marginTop: 8 }}>{t('photo.swipe')}</Txt>
 
       <View style={styles.info}>
-        <Txt font="display" latin size={28} color={colors.ivory}>{pn(sub.name)}</Txt>
-        <Txt size={14} color={SOFT}>{t('photo.meta', { date: dayMonth(t, new Date(p.takenAt)), time: hhmm(new Date(p.takenAt)), name: p.uploadedBy.name })}</Txt>
-        <View style={styles.actions}>
-          <Button label={t('photo.download')} icon="download" variant="soft" height={44} size={14} style={{ flex: 1 }} onPress={download} />
-          <Button label={t('photo.shareWa')} icon="share" height={44} size={14} style={{ flex: 1.4 }}
-            onPress={() => Share.share({ url: p.uri, message: `${pn(sub.name)} · ${p.uploadedBy.name}` })} />
-        </View>
-        <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={async () => { await moderation.report(celebrationId, p.id); show(t('photo.reported')); }} hitSlop={8} style={{ height: 40, justifyContent: 'center' }}>
-            <Txt font="bodySemi" size={14} color={SOFT}>{t('photo.report')}</Txt>
-          </Pressable>
-          {isAdmin ? (
-            <View style={{ marginLeft: 'auto', flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Txt font="bodySemi" size={12} color="#B9A99D">{t('photo.admin')}</Txt>
-              <Button label={t('photo.hide')} icon="eye-off" variant="soft" height={40} size={14} onPress={() => act('hidden')} />
-              <Button label={t('photo.delete')} icon="trash" variant="soft" height={40} size={14}
-                onPress={() => Alert.alert(t('moderate.confirmTitle', { count: 1 }), t('moderate.confirmBody', { name: sub.name }), [
-                  { text: t('common.cancel'), style: 'cancel' }, { text: t('photo.delete'), style: 'destructive', onPress: () => act('deleted') },
-                ])} />
-            </View>
-          ) : null}
-        </View>
+        <Txt font="display" latin size={32} color={colors.marigold}>{pn(sub.name)}</Txt>
+        <Txt size={14} color="rgba(251,246,238,0.8)">{t('photo.meta', { date: dayMonth(t, new Date(p.takenAt)), time: hhmm(new Date(p.takenAt)), name: p.uploadedBy.name })}</Txt>
       </View>
+      <View style={styles.actions}>
+        <DarkBtn label={t('photo.download')} onPress={download} style={{ flex: 1 }} />
+        <DarkBtn label={t('photo.shareWa')} fill={colors.marigold} fg={colors.ink} style={{ flex: 1.6 }}
+          onPress={() => Share.share({ url: p.uri, message: `${pn(sub.name)} · ${p.uploadedBy.name}` })} />
+        <DarkBtn label={t('photo.report')} style={{ flex: 1 }} onPress={async () => { await moderation.report(celebrationId, p.id); show(t('photo.reported')); }} />
+      </View>
+      {isAdmin ? (
+        <View style={styles.admin}>
+          <Txt font="bodySemi" size={12} color="rgba(251,246,238,0.6)" style={{ flex: 1, letterSpacing: 0.7, textTransform: 'uppercase' }}>{t('photo.admin')}</Txt>
+          <DarkBtn label={t('photo.hide')} h={40} size={13} style={{ paddingHorizontal: 16 }} onPress={() => act('hidden')} />
+          <DarkBtn label={t('photo.delete')} h={40} size={13} fill={colors.maroon} style={{ paddingHorizontal: 16 }}
+            onPress={() => Alert.alert(t('moderate.confirmTitle', { count: 1 }), t('moderate.confirmBody', { name: sub.name }), [
+              { text: t('common.cancel'), style: 'cancel' }, { text: t('photo.delete'), style: 'destructive', onPress: () => act('deleted') },
+            ])} />
+        </View>
+      ) : null}
       <Toast text={toast} />
     </View>
   );
 }
 
+// Pill button for the dark viewer: outlined by default, filled when `fill` is set.
+function DarkBtn({ label, onPress, fill, fg = colors.ivory, h = 48, size = 14, style }: {
+  label: string; onPress: () => void; fill?: string; fg?: string; h?: number; size?: number; style?: object;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [{ height: h, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
+        backgroundColor: fill ?? 'transparent', borderWidth: fill ? 0 : 1, borderColor: 'rgba(251,246,238,0.35)', opacity: pressed ? 0.82 : 1 }, style]}>
+      <Txt font="bodySemi" size={size} color={fg} numberOfLines={1}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20 },
-  info: { paddingHorizontal: 20, paddingTop: 12, gap: 8, marginTop: 'auto' },
-  actions: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
+  info: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, gap: 4, marginTop: 'auto' },
+  actions: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 20 },
+  admin: { flexDirection: 'row', gap: 8, alignItems: 'center', marginHorizontal: 20, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(251,246,238,0.15)' },
 });

@@ -112,7 +112,7 @@ export default function Login() {
         </View>
 
         <View style={{ flex: 1 }} />
-        <Button icon="check" label={busy ? t('login.verifying') : t(pending.next === 'create' ? 'login.verifyCreate' : 'login.verify')} loading={busy} disabled={code.length !== LEN} onPress={() => verify()} />
+        <Button label={busy ? t('login.verifying') : t(pending.next === 'create' ? 'login.verifyCreate' : 'login.verify')} loading={busy} disabled={code.length !== LEN} onPress={() => verify()} />
         <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('login.stay')}</Txt>
       </View>
     </KeyboardAvoidingView>
@@ -120,7 +120,7 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, paddingHorizontal: 24, gap: 16 },
+  wrap: { flex: 1, paddingHorizontal: 24, gap: 18 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   boxes: { flexDirection: 'row', gap: 8, marginTop: 8 },
   box: { flex: 1, height: 60, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
@@ -128,5 +128,5 @@ const styles = StyleSheet.create({
   boxActive: { borderWidth: 2, borderColor: colors.maroon, shadowColor: colors.maroon, shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   boxErr: { borderColor: colors.danger },
   hidden: { position: 'absolute', opacity: 0.011, width: '100%', height: '100%', color: 'transparent' },
-  resend: { padding: 16, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, gap: 10 },
+  resend: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, gap: 10 },
 });

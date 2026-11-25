@@ -87,7 +87,7 @@ export function SignInForm({ hero, pitch, after }: { hero: ReactNode; pitch: str
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.maroon, paddingHorizontal: 24, paddingBottom: 28, gap: 6 },
+  hero: { backgroundColor: colors.maroon, paddingHorizontal: 24, paddingBottom: 28, gap: 8 },
   form: { paddingHorizontal: 24, paddingTop: 20, gap: 16 },
   langs: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   label: { gap: 6 },

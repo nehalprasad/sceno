@@ -110,36 +110,39 @@ export default function Upload() {
             <Pressable accessibilityRole="button" onPress={() => setItems([])} hitSlop={8} style={{ height: 44, justifyContent: 'center' }}>
               <Txt font="bodySemi" size={14}>{t('upload.cancel')}</Txt>
             </Pressable>} />
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, gap: 14, paddingBottom: 24 }}>
-            <Txt font="display" size={34} accessibilityRole="header">{t('upload.selected', { count: items.length })}</Txt>
-            <Txt size={15} color={colors.inkSoft}>{t('upload.sorted')}</Txt>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 4, gap: 12, paddingBottom: 24 }}>
+            <View style={{ gap: 6, marginBottom: 6 }}>
+              <Txt font="display" size={34} accessibilityRole="header">{t('upload.selected', { count: items.length })}</Txt>
+              <Txt size={14} color={colors.muted} style={{ lineHeight: 21 }}>{t('upload.sorted')}</Txt>
+            </View>
             {groups.map(({ s, items: xs }) => (
               <View key={s.id} style={styles.group}>
                 <View style={styles.groupHead}>
-                  <View style={[styles.dot, { backgroundColor: s.accent }]} />
-                  <Txt font="bodySemi" size={15} style={{ flex: 1 }}>{t('upload.group', { name: s.name, count: xs.length })}</Txt>
-                  <Button label={t('upload.change')} icon="edit" variant="quiet" height={36} size={13} onPress={() => setMoving({ from: s.id })} />
+                  <Txt font="bodySemi" size={16} style={{ flex: 1 }}>{t('upload.group', { name: s.name, count: xs.length })}</Txt>
+                  <Pressable accessibilityRole="button" onPress={() => setMoving({ from: s.id })} style={({ pressed }) => [styles.pill, pressed && { backgroundColor: colors.ivory }]}>
+                    <Txt font="bodyMedium" size={13}>{t('upload.change')}</Txt>
+                  </Pressable>
                 </View>
-                <View style={styles.strip}>
-                  {xs.slice(0, 4).map((x) => <PhotoTile key={x.uri} uri={x.uri} accent={s.accent} style={styles.thumb} />)}
-                  {xs.length > 4 ? <View style={[styles.thumb, styles.more]}><Txt font="bodySemi" size={15}>+{xs.length - 4}</Txt></View> : null}
+                <View style={styles.grid}>
+                  {xs.slice(0, xs.length > 6 ? 5 : 6).map((x) => <View key={x.uri} style={styles.cell}><PhotoTile uri={x.uri} accent={s.accent} style={styles.tile} /></View>)}
+                  {xs.length > 6 ? <View style={[styles.cell, styles.tile, styles.more]}><Txt size={12} color={colors.ivory}>+{xs.length - 5}</Txt></View> : null}
+                  {Array.from({ length: Math.max(0, 6 - Math.min(xs.length, 6)) }).map((_, i) => <View key={`pad${i}`} style={styles.cell} />)}
                 </View>
               </View>
             ))}
             {loose.length ? (
               <View style={[styles.group, styles.loose]}>
                 <View style={styles.groupHead}>
-                  <Icon name="flag" size={18} color={colors.maroon} />
-                  <Txt size={14} style={{ flex: 1 }}>{t('upload.noTime', { count: loose.length })}</Txt>
-                  <Button label={t('upload.pickEvent')} height={36} size={13} onPress={() => setMoving({ noTime: true })} />
+                  <Txt size={14} style={{ flex: 1, lineHeight: 20 }}>{t('upload.noTime', { count: loose.length })}</Txt>
+                  <Button label={t('upload.pickEvent')} variant="ink" height={40} size={13} onPress={() => setMoving({ noTime: true })} />
                 </View>
               </View>
             ) : null}
-            <Txt size={13} color={colors.muted}>{t('upload.background')}</Txt>
             {queuePanel}
           </ScrollView>
-          <View style={{ paddingBottom: 12 }}>
-            <Button label={t('upload.go', { count: items.length })} icon="upload"
+          <View style={{ paddingBottom: 12, gap: 10 }}>
+            <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('upload.background')}</Txt>
+            <Button label={t('upload.go', { count: items.length })}
               loading={saving} disabled={loose.length > 0 || saving} onPress={go} />
           </View>
         </>
@@ -172,14 +175,18 @@ export default function Upload() {
 
 const styles = StyleSheet.create({
   badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  group: { padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, gap: 12 },
-  loose: { borderStyle: 'dashed', borderColor: colors.maroon },
+  group: { padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, gap: 10 },
+  loose: { backgroundColor: '#FFF4E5', borderColor: '#E9C48A' },
+  pill: { height: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, justifyContent: 'center' },
+  grid: { flexDirection: 'row', gap: 4 },
+  cell: { flex: 1, aspectRatio: 1 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   strip: { flexDirection: 'row', gap: 6 },
+  tile: { width: '100%', height: '100%', borderRadius: 4 },
   thumb: { width: 60, height: 60, borderRadius: radius.tile },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: 6, backgroundColor: colors.maroon },
-  more: { backgroundColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  more: { backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, borderBottomWidth: 1, borderBottomColor: colors.line },
 });

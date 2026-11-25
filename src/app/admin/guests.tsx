@@ -33,49 +33,54 @@ export default function Guests() {
   return (
     <Page>
       <TopBar />
-      <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header" style={{ marginVertical: 8 }}>{t('guests.title')}</Txt>
+      <Txt font="display" size={32} color={colors.maroon} accessibilityRole="header" style={{ marginTop: 4, marginBottom: 14 }}>{t('guests.title')}</Txt>
       <View style={styles.search}>
         <Icon name="search" size={18} color={colors.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={t('guests.search')} placeholderTextColor={colors.muted} accessibilityLabel={t('guests.search')}
           style={{ flex: 1, fontSize: 15, color: colors.ink, fontFamily: fontsFor(lang).body }} />
       </View>
-      <View style={{ marginTop: 12 }}>
+      <View style={{ marginTop: 14 }}>
         <Tabs2 value={tab} onChange={setTab} items={[{ key: 'joined', label: t('guests.joined', { count: joined.length }) }, { key: 'not', label: t('guests.notJoined', { count: notJoined.length }) }]} />
       </View>
       {tab === 'joined' ? (
-        <Txt size={13} color={colors.muted} style={{ marginTop: 12 }}>
-          {t('guests.sort')} · {t('guests.admins', { count: joined.filter((g) => isAdminRole(g.role)).length })}
-        </Txt>
+        <View style={styles.meta}>
+          <Txt size={12} color={colors.muted}>{t('guests.sort')}</Txt>
+          <Txt size={12} color={colors.muted}>{t('guests.admins', { count: joined.filter((g) => isAdminRole(g.role)).length })}</Txt>
+        </View>
       ) : null}
-      <FlatList showsVerticalScrollIndicator={false} data={list} keyExtractor={(g) => g.id} contentContainerStyle={{ paddingVertical: 12, gap: 8 }}
-        renderItem={({ item: g }) => (
-          <View style={styles.row}>
-            <View style={styles.avatar}><Txt font="bodySemi" size={16} color={colors.maroon}>{g.name[0]}</Txt></View>
-            <View style={{ flex: 1 }}>
-              <Txt font="bodySemi" size={15}>{g.name} · <Txt size={14} color={colors.muted}>{g.relation}</Txt></Txt>
-              <Txt size={13} color={colors.muted}>
+      <FlatList showsVerticalScrollIndicator={false} data={list} keyExtractor={(g) => g.id} style={{ flexGrow: 0, flexShrink: 1, marginTop: 14 }} contentContainerStyle={styles.list}
+        renderItem={({ item: g, index }) => (
+          <View style={[styles.row, index < list.length - 1 && styles.rowLine, menu?.id === g.id && { backgroundColor: '#FFF8E6' }]}>
+            <View style={styles.avatar}><Txt font="bodySemi" size={13} color={colors.maroon}>{g.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</Txt></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt size={14} numberOfLines={1}><Txt font="bodySemi" size={14}>{g.name}</Txt>{g.relation ? <Txt size={14} color={colors.muted}> · {g.relation}</Txt> : null}</Txt>
+              <Txt size={12} color={colors.muted} numberOfLines={1}>
                 {g.joined ? `${t('guests.uploads', { count: g.uploads })} · ${g.events === 'all' ? t('guests.allEvents') : g.events.map(partName).join(', ')}` : t('guests.invited', { when: new Date(g.invitedAt!).toLocaleDateString('en-IN') })}
               </Txt>
             </View>
-            <View style={[styles.role, isAdminRole(g.role) && { backgroundColor: colors.maroon, borderColor: colors.maroon }]}>
-              <Txt font="bodySemi" size={11} color={isAdminRole(g.role) ? colors.ivory : colors.ink}>{roleLabel(g)}</Txt>
+            <View style={[styles.role, isAdminRole(g.role) && { backgroundColor: colors.maroon }]}>
+              <Txt font="bodySemi" size={11} color={isAdminRole(g.role) ? colors.ivory : colors.muted}>{roleLabel(g)}</Txt>
             </View>
             {g.id !== user?.id ? (
               <Pressable onPress={() => openMenu(g)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('guests.more', { name: g.name })} style={styles.more}>
-                <Icon name="more" size={20} />
+                <Icon name="more" size={20} color={colors.muted} />
               </Pressable>
             ) : <View style={{ width: 36 }} />}
           </View>
         )}
-        ListFooterComponent={notJoined.length && tab === 'joined' ? (
-          <View style={styles.pending}>
-            <Txt font="bodySemi" size={15}>{t('guests.pendingTitle', { count: notJoined.length })}</Txt>
-            <Txt size={13} color={colors.muted}>{t('guests.pendingSub')}</Txt>
-            <Button label={t('guests.remind')} icon="message" variant="outline" height={44} size={14} style={{ marginTop: 6 }}
-              onPress={async () => { await people.remind(celebrationId, notJoined.map((g) => g.id)); show(t('invite.remind', { count: notJoined.length })); }} />
-          </View>
-        ) : undefined}
       />
+      {notJoined.length && tab === 'joined' ? (
+        <View style={styles.pending}>
+          <View>
+            <Txt font="bodySemi" size={14}>{t('guests.pendingTitle', { count: notJoined.length })}</Txt>
+            <Txt size={14} color={colors.muted}>{t('guests.pendingSub')}</Txt>
+          </View>
+          <Pressable accessibilityRole="button" style={({ pressed }) => [styles.wab, pressed && { opacity: 0.82 }]}
+            onPress={async () => { await people.remind(celebrationId, notJoined.map((g) => g.id)); show(t('invite.remind', { count: notJoined.length })); }}>
+            <Txt font="bodySemi" size={15} color="#FFFFFF">{t('guests.remind')}</Txt>
+          </Pressable>
+        </View>
+      ) : null}
       <Sheet visible={!!menu} onClose={() => setMenu(null)}>
         {menu ? <>
           <Txt font="display" size={24}>{menu.name}</Txt>
@@ -103,10 +108,14 @@ export default function Guests() {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.paper, paddingHorizontal: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F6E6D2', alignItems: 'center', justifyContent: 'center' },
-  role: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong },
-  more: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  pending: { marginTop: 8, padding: 16, borderRadius: radius.card, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.maroon, gap: 2 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.paper, paddingHorizontal: 14 },
+  meta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
+  list: { borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 14, paddingRight: 6 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: '#EFE6DA' },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#EFE6DA', alignItems: 'center', justifyContent: 'center' },
+  role: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: '#EFE6DA' },
+  more: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pending: { marginTop: 'auto', marginBottom: 16, padding: 14, borderRadius: radius.card, backgroundColor: '#FFF4E5', borderWidth: 1, borderColor: '#E9C48A', gap: 10 },
+  wab: { height: 52, borderRadius: radius.pill, backgroundColor: '#1F6F43', alignItems: 'center', justifyContent: 'center' },
 });

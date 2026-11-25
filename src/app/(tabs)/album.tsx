@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, PhotoTile, Txt, useAsync } from '@/components/ui';
 import { Page, Toast, TopBar, useToast } from '@/components/kit';
@@ -13,9 +13,14 @@ import { events, now, photoService, SubEvent, uploads } from '@/services';
 import { colors, radius } from '@/theme';
 
 
-/** Sticky header for a part: day and date on top, part name, and "ZIP" to save that part as one file. */
-function ChapterHead({ s, day, myId, toast }: { s: SubEvent; day: number; myId?: string; toast: (m: string) => void }) {
+/** One part on the timeline: dot, name with date and count, a strip of four photos, and "ZIP" to save that part as one file. */
+function Chapter({ s, missed, myId, toast }: { s: SubEvent; missed: boolean; myId?: string; toast: (m: string) => void }) {
   const { t, pn } = useLang();
+  const { width } = useWindowDimensions();
+  const { data } = useAsync(() => photoService.forSubEvent(s.id), [s.id]);
+  const shots = (data ?? []).slice(0, 4);
+  const tile = (width - 44 - 20 - 12) / 4;
+  const open = (id: string) => router.push({ pathname: '/photo/[id]', params: { id } });
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const stop = useRef(false);
   const zip = async () => {
@@ -29,35 +34,27 @@ function ChapterHead({ s, day, myId, toast }: { s: SubEvent; day: number; myId?:
     setProg(null);
   };
   return (
-    <View style={styles.sticky}>
-      <Pressable onPress={() => router.push({ pathname: '/event/[id]', params: { id: s.id } })} accessibilityRole="link" style={{ flex: 1 }}>
-        <Txt font="bodySemi" size={12} color={colors.muted}>{t('story.day', { n: day })} · {dayMonth(t, new Date(s.startsAt), true)} · {s.photoCount}</Txt>
-        <Txt font="display" latin size={30}>{pn(s.name)}</Txt>
-      </Pressable>
-      <Button label={prog ? t('story.zipping', { done: prog.done, total: prog.total || '…' }) : t('story.zip')} icon={prog ? undefined : 'download'}
-        variant="outline" height={36} size={13} onPress={zip} accessibilityLabel={t('story.zipLabel', { name: s.name })} />
-    </View>
-  );
-}
-
-function Chapter({ s, missed }: { s: SubEvent; missed: boolean }) {
-  const { t } = useLang();
-  const { data } = useAsync(() => photoService.forSubEvent(s.id), [s.id]);
-  const shots = (data ?? []).slice(0, 5);
-  const open = (id: string) => router.push({ pathname: '/photo/[id]', params: { id } });
-  return (
-    <View style={{ gap: 10, marginBottom: 26 }}>
-      {missed && shots.length ? <Txt size={14} color={colors.maroon} font="bodySemi">{t('story.missed')}</Txt> : null}
-      {shots.length ? (
-        <View style={styles.mosaic}>
-          <PhotoTile uri={shots[0].medium ?? shots[0].uri} accent={s.accent} style={styles.big} onPress={() => open(shots[0].id)} label={t('event.openPhoto', { name: shots[0].uploadedBy.name })} />
-          <View style={styles.side}>
-            {shots.slice(1, 5).map((p) => (
-              <PhotoTile key={p.id} uri={p.thumb ?? p.uri} accent={s.accent} style={styles.small} onPress={() => open(p.id)} label={t('event.openPhoto', { name: p.uploadedBy.name })} />
-            ))}
-          </View>
+    <View style={styles.chapter}>
+      <View style={[styles.dot, { backgroundColor: s.accent }]} />
+      <View style={styles.chapterHead}>
+        <Pressable onPress={() => router.push({ pathname: '/event/[id]', params: { id: s.id } })} accessibilityRole="link" style={{ flexShrink: 1 }}>
+          <Txt font="display" latin size={22}>{pn(s.name)}</Txt>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Txt size={13} color={colors.muted}>{dayMonth(t, new Date(s.startsAt), true)} · {s.photoCount}</Txt>
+          <Pressable onPress={zip} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('story.zipLabel', { name: s.name })}>
+            <Txt font="bodySemi" size={13} color={colors.maroon}>{prog ? t('story.zipping', { done: prog.done, total: prog.total || '…' }) : t('story.zip')}</Txt>
+          </Pressable>
         </View>
-      ) : <Txt size={14} color={colors.muted}>{t('event.empty', { name: s.name })}</Txt>}
+      </View>
+      {shots.length ? (
+        <View style={styles.strip}>
+          {shots.map((p) => (
+            <PhotoTile key={p.id} uri={p.thumb ?? p.uri} accent={s.accent} style={{ width: tile, height: tile, borderRadius: radius.tile }} onPress={() => open(p.id)} label={t('event.openPhoto', { name: p.uploadedBy.name })} />
+          ))}
+        </View>
+      ) : <Txt size={13} color={colors.muted}>{t('event.empty', { name: s.name })}</Txt>}
+      {missed && shots.length ? <Txt size={13} color={colors.maroon} font="bodySemi">{t('story.missed')}</Txt> : null}
     </View>
   );
 }
@@ -74,27 +71,26 @@ export default function Story() {
   useFocusEffect(useCallback(() => { reloadC(); reloadSubs(); }, [reloadC, reloadSubs]));
   const shown = (subs ?? []).filter((s) => c?.published || new Date(s.startsAt) <= now());
   const total = (subs ?? []).reduce((a, s) => a + s.photoCount, 0);
-  const days = [...new Set(shown.map((s) => new Date(s.startsAt).toDateString()))];
-  // Children: [intro, head1, body1, head2, body2, …]; every head sticks while its part scrolls.
-  const sticky = shown.map((_, i) => 1 + i * 2);
 
   return (
     <Page>
-      <TopBar left={<Txt font="bodySemi" size={13} color={colors.muted}>{t('story.kicker')}</Txt>} />
-      <ScrollView showsVerticalScrollIndicator={false} stickyHeaderIndices={sticky} contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }}>
-        <View style={{ gap: 6, marginBottom: 18 }}>
-          <Txt font="display" size={44} color={colors.maroon} accessibilityRole="header">{c ? l(c.title) : ' '}</Txt>
-          <Txt size={14} color={colors.muted}>{t('story.meta', { photos: total.toLocaleString('en-IN'), guests: c?.guestCount ?? 0, events: subs?.length ?? 0 })}</Txt>
-          {c && !c.published ? <Txt size={14} color={colors.inkSoft}>{t('story.notPublished')}</Txt> : null}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Button label={t('story.downloadAll')} icon="download" variant="ink" height={44} size={14} style={{ flex: 1 }} onPress={() => setDl(true)} disabled={!shown.length} />
-            <Button label={t('story.photosOfMe')} icon="user" variant="outline" height={44} size={14} style={{ flex: 1 }} onPress={() => router.push('/photos-of-me')} />
-          </View>
+      <View style={styles.head}>
+        <TopBar left={<Txt size={12} color={colors.muted} style={{ letterSpacing: 1, textTransform: 'uppercase' }}>{t('story.kicker')}</Txt>} />
+        <Txt font="display" size={40} color={colors.maroon} accessibilityRole="header">{c ? l(c.title) : ' '}</Txt>
+        <Txt size={14} color={colors.inkSoft}>{t('story.meta', { photos: total.toLocaleString('en-IN'), guests: c?.guestCount ?? 0, events: subs?.length ?? 0 })}</Txt>
+        {c && !c.published ? <Txt size={14} color={colors.muted}>{t('story.notPublished')}</Txt> : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Button label={t('story.downloadAll')} height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => setDl(true)} disabled={!shown.length} />
+          <Button label={t('story.photosOfMe')} variant="quiet" height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => router.push('/photos-of-me')} />
         </View>
-        {shown.flatMap((s) => [
-          <ChapterHead key={`h-${s.id}`} s={s} day={days.indexOf(new Date(s.startsAt).toDateString()) + 1} myId={user?.id} toast={show} />,
-          <Chapter key={s.id} s={s} missed={!!mine && !mine.some((p) => p.subEventId === s.id)} />,
-        ])}
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 18, paddingBottom: 32 }}>
+        <View style={styles.timeline}>
+          <View style={styles.rail} />
+          {shown.map((s) => (
+            <Chapter key={s.id} s={s} myId={user?.id} toast={show} missed={!!mine && !mine.some((p) => p.subEventId === s.id)} />
+          ))}
+        </View>
       </ScrollView>
       <Toast text={toast} />
       <DownloadSheet visible={dl} onClose={() => setDl(false)} cid={celebrationId} eventName={c ? c.title.en : ''} subs={shown} myId={user?.id} />
@@ -103,9 +99,11 @@ export default function Story() {
 }
 
 const styles = StyleSheet.create({
-  sticky: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, marginBottom: 6, backgroundColor: colors.ivory, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  mosaic: { flexDirection: 'row', gap: 6, height: 240 },
-  big: { flex: 1.3, borderRadius: radius.card },
-  side: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  small: { width: '47%', height: 117, borderRadius: radius.tile },
+  head: { gap: 6, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  timeline: { position: 'relative', paddingLeft: 24, gap: 18 },
+  rail: { position: 'absolute', left: 6, top: 6, bottom: 0, width: 2, backgroundColor: colors.line },
+  chapter: { gap: 8, position: 'relative' },
+  dot: { position: 'absolute', left: -24, top: 6, width: 12, height: 12, borderRadius: 6 },
+  chapterHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  strip: { flexDirection: 'row', gap: 4 },
 });

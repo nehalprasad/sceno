@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DateField } from '@/components/DateField';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Chip, Icon, Txt } from '@/components/ui';
@@ -30,6 +30,13 @@ export default function Create() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const font = { fontFamily: fontsFor(lang).body };
+  const tile = (key: string, label: string, on: boolean, onPress: () => void, height: number, sub?: string, width: `${number}%` = '31%') => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={sub ? `${label}, ${sub}` : label}
+      style={({ pressed }) => [styles.tile, { height, width }, on && styles.tileOn, pressed && { opacity: 0.85 }]}>
+      <Txt font={on ? 'bodySemi' : 'bodyMedium'} size={14} color={on ? colors.maroon : colors.ink}>{label}</Txt>
+      {sub ? <Txt size={12} color={colors.muted}>{sub}</Txt> : null}
+    </Pressable>
+  );
 
   async function pickCover(kind: 'photo' | 'video') {
     setCover(kind);
@@ -59,10 +66,10 @@ export default function Create() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TopBar />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, gap: 18, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header" style={{ marginTop: 8 }}>{t('create.title')}</Txt>
+          <Txt font="display" size={34} accessibilityRole="header" style={{ marginTop: 8 }}>{t('create.title')}</Txt>
           <View style={{ gap: 8 }}>
             <Txt font="bodySemi" size={14}>{t('create.kind')}</Txt>
-            <View style={styles.wrap}>{KINDS.map((k) => <Chip key={k} label={t(`create.kinds.${k}`)} active={kind === k} onPress={() => setKind(k)} />)}</View>
+            <View style={styles.wrap}>{KINDS.map((k) => tile(k, t(`create.kinds.${k}`), kind === k, () => setKind(k), 48))}</View>
             {kind === 'wedding' ? (
               <View style={{ gap: 8, marginTop: 4 }}>
                 <Txt font="bodySemi" size={14}>{t('create.parts')}</Txt>
@@ -90,16 +97,15 @@ export default function Create() {
           <View style={{ gap: 8 }}>
             <Txt font="bodySemi" size={14}>{t('create.cover')}</Txt>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button label={t('create.photoCard')} icon="images" variant={cover === 'photo' ? 'ink' : 'soft'} height={48} size={14} style={{ flex: 1 }} onPress={() => pickCover('photo')} />
-              <Button label={`${t('create.video')} · ${t('create.videoSub')}`} icon="camera" variant={cover === 'video' ? 'ink' : 'soft'} height={48} size={13} style={{ flex: 1.3 }} onPress={() => pickCover('video')} />
+              {tile('photo', t('create.photoCard'), cover === 'photo', () => pickCover('photo'), 64, undefined, '48%')}
+              {tile('video', t('create.video'), cover === 'video', () => pickCover('video'), 64, t('create.videoSub'), '48%')}
             </View>
             {coverUri ? <View style={styles.picked}><Icon name="check" size={16} color={colors.maroon} /><Txt size={13} color={colors.maroon}>{cover === 'photo' ? t('create.photoCard') : t('create.video')}</Txt></View> : null}
           </View>
           <View style={styles.toggle}>
-            <Icon name="lock" size={20} color={colors.maroon} />
             <View style={{ flex: 1 }}>
-              <Txt font="bodySemi" size={15}>{t('create.private')}</Txt>
-              <Txt size={13} color={colors.muted}>{t('create.privateSub')}</Txt>
+              <Txt font="bodySemi" size={14}>{t('create.private')}</Txt>
+              <Txt size={14} color={colors.muted}>{t('create.privateSub')}</Txt>
             </View>
             <Switch value={priv} onValueChange={setPriv} trackColor={{ true: colors.maroon, false: colors.lineStrong }} accessibilityLabel={t('create.private')} />
           </View>
@@ -115,5 +121,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { height: 52, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.paper, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
   picked: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  tile: { borderRadius: radius.field, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  tileOn: { borderWidth: 2, borderColor: colors.maroon, backgroundColor: '#F6E7E4' },
 });

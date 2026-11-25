@@ -14,8 +14,9 @@ import { admin, events, people } from '@/services';
 import { colors, fonts, fontsFor, radius } from '@/theme';
 
 type Media = 'card' | 'video' | 'none';
-const WA_BG = '#E7DED3';
-const WA_BUBBLE = '#D9FDD3';
+const WA_BUBBLE = '#DCF3D0';
+const WA_GREEN = '#1F6F43';
+const BLUSH = '#F6E7E4';
 
 export default function Invite() {
   const { t, l, lang, pn } = useLang();
@@ -68,17 +69,16 @@ export default function Invite() {
   const opt = (m: Media, icon: IconName, title: string, sub: string) => (
     <Pressable key={m} onPress={() => choose(m)} accessibilityRole="radio" accessibilityState={{ selected: media === m }}
       style={[styles.opt, media === m && styles.optOn]}>
-      <Icon name={icon} size={20} color={media === m ? colors.ivory : colors.maroon} />
-      <Txt font="bodySemi" size={14} color={media === m ? colors.ivory : colors.ink}>{title}</Txt>
-      <Txt size={12} color={media === m ? '#E9D9CE' : colors.muted}>{sub}</Txt>
+      <Txt font={media === m ? 'bodySemi' : 'bodyMedium'} size={13} color={media === m ? colors.maroon : colors.ink}>{title}</Txt>
+      <Txt size={11} color={media === m ? colors.maroon : colors.muted}>{sub}</Txt>
     </Pressable>
   );
 
   return (
     <Page>
       <TopBar />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, gap: 16, paddingBottom: 32 }}>
-        <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header" style={{ marginTop: 8 }}>{t('invite.title')}</Txt>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 8, gap: 14, paddingBottom: 32 }}>
+        <Txt font="display" size={34} accessibilityRole="header">{t('invite.title')}</Txt>
         <Txt font="bodySemi" size={14}>{t('invite.yours')}</Txt>
         <View style={styles.opts} accessibilityRole="radiogroup">
           {opt('card', 'images', t('invite.card'), t('invite.cardSub'))}
@@ -87,7 +87,7 @@ export default function Invite() {
         </View>
 
         <Txt font="bodySemi" size={14}>{t('invite.preview')}</Txt>
-        <View style={styles.wa}>
+        <View>
           <View style={styles.bubble}>
             {saving ? <View style={[styles.media, styles.center]}><ActivityIndicator color={colors.maroon} /></View> :
               mediaUri && media === 'card' ? <Image source={{ uri: mediaUri }} style={styles.media} contentFit="contain" /> :
@@ -98,29 +98,32 @@ export default function Invite() {
             {editing ? (
               <TextInput value={msg} onChangeText={setCustom} multiline autoFocus onBlur={saveText}
                 style={{ fontSize: 15, color: colors.ink, fontFamily: fontsFor(lang).body, minHeight: 80 }} />
-            ) : <Txt size={15}>{msg}</Txt>}
-            <Txt size={14} color="#027EB5">{link}</Txt>
+            ) : <Txt size={14} style={{ lineHeight: 20 }}>{msg}</Txt>}
+            <Txt font="bodySemi" size={14} color={WA_GREEN}>{link}</Txt>
           </View>
         </View>
         <View style={styles.row3}>
-          <Button label={t('invite.editMsg')} icon="edit" variant="soft" height={40} size={13} style={{ flex: 1 }} onPress={() => setEditing(true)} />
-          <Button label={t('invite.copy')} icon="copy" variant="soft" height={40} size={13} style={{ flex: 1 }} onPress={async () => { await Clipboard.setStringAsync(`${msg}\n${link}`); show(t('invite.copied')); }} />
-          <Button label={t('invite.saveQr')} icon="qr" variant="soft" height={40} size={13} style={{ flex: 1 }} onPress={() => setQr(true)} />
+          <Button label={t('invite.editMsg')} icon="edit" variant="quiet" height={36} size={13} onPress={() => setEditing(true)} />
+          <Button label={t('invite.copy')} icon="copy" variant="quiet" height={36} size={13} onPress={async () => { await Clipboard.setStringAsync(`${msg}\n${link}`); show(t('invite.copied')); }} />
+          <Button label={t('invite.saveQr')} icon="qr" variant="quiet" height={36} size={13} onPress={() => setQr(true)} />
         </View>
-        <Button label={t('invite.share')} icon="message" disabled={saving} onPress={share} />
+        <Pressable onPress={share} disabled={saving} accessibilityRole="button" style={({ pressed }) => [styles.wab, { opacity: saving ? 0.45 : pressed ? 0.82 : 1 }]}>
+          <Icon name="message" size={20} color="#FFFFFF" />
+          <Txt font="bodySemi" size={16} color="#FFFFFF">{t('invite.share')}</Txt>
+        </Pressable>
         <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('invite.shareHint')}</Txt>
         <Button label={t('access.chosen')} icon="users" variant="outline" onPress={() => setPicking(true)} />
 
         <View style={styles.stats}>
-          <View style={styles.stat}><Txt size={13} color={colors.muted}>{t('invite.joined')}</Txt><Txt font="bodySemi" size={22} style={{ fontVariant: ['tabular-nums'] }}>{(stats?.guests ?? 0).toLocaleString('en-IN')}</Txt></View>
-          <View style={styles.stat}><Txt size={13} color={colors.muted}>{t('invite.uploaded')}</Txt><Txt font="bodySemi" size={22} style={{ fontVariant: ['tabular-nums'] }}>{(stats?.uploaders ?? 0).toLocaleString('en-IN')}</Txt></View>
-        </View>
-        <View style={styles.pending}>
+          <View style={[styles.stat, styles.statLine]}><Txt size={14}>{t('invite.joined')}</Txt><Txt size={14} style={{ fontVariant: ['tabular-nums'] }}>{(stats?.guests ?? 0).toLocaleString('en-IN')}</Txt></View>
+          <View style={[styles.stat, styles.statLine]}><Txt size={14}>{t('invite.uploaded')}</Txt><Txt size={14} style={{ fontVariant: ['tabular-nums'] }}>{(stats?.uploaders ?? 0).toLocaleString('en-IN')}</Txt></View>
+          <View style={[styles.stat, { paddingVertical: 8, alignItems: 'center' }]}>
           <Txt size={14} style={{ flex: 1 }}>{t('invite.notJoined')}</Txt>
-          <Button label={t('invite.remind', { count: pending.length })} icon="message" variant="outline" height={40} size={13}
+          <Button label={t('invite.remind', { count: pending.length })} variant="ink" height={36} size={13}
             disabled={!pending.length} onPress={async () => { const k = await people.remind(celebrationId, pending.map((g) => g.id)); show(t('invite.remind', { count: k })); }} />
+          </View>
         </View>
-        <Txt size={13} color={colors.muted}>{t('invite.guestsInvite')}</Txt>
+        <View style={styles.note}><Txt size={14} style={{ lineHeight: 20 }}>{t('invite.guestsInvite')}</Txt></View>
       </ScrollView>
       <Sheet visible={picking} onClose={() => setPicking(false)}>
         <Txt font="display" size={24}>{t('access.chosen')}</Txt>
@@ -141,15 +144,16 @@ export default function Invite() {
 
 const styles = StyleSheet.create({
   opts: { flexDirection: 'row', gap: 8 },
-  opt: { flex: 1, padding: 12, gap: 4, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
-  optOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  wa: { backgroundColor: WA_BG, borderRadius: radius.card, padding: 12 },
-  bubble: { backgroundColor: WA_BUBBLE, borderRadius: 12, padding: 8, gap: 8, maxWidth: '92%' },
-  media: { height: 150, borderRadius: 8, backgroundColor: colors.ivory },
+  opt: { flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.field, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.lineStrong },
+  optOn: { backgroundColor: BLUSH, borderColor: colors.maroon, borderWidth: 2 },
+  bubble: { alignSelf: 'flex-end', backgroundColor: WA_BUBBLE, borderRadius: 12, borderBottomRightRadius: 2, paddingVertical: 10, paddingHorizontal: 12, gap: 8, maxWidth: 300, width: '100%' },
+  media: { height: 140, borderRadius: 8, backgroundColor: colors.ivory },
   center: { alignItems: 'center', justifyContent: 'center' },
   play: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
-  row3: { flexDirection: 'row', gap: 8 },
-  stats: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  stat: { flex: 1, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
-  pending: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  row3: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  wab: { height: 54, borderRadius: radius.pill, backgroundColor: WA_GREEN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  stats: { borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  stat: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14 },
+  statLine: { borderBottomWidth: 1, borderBottomColor: '#EFE6DA' },
+  note: { padding: 14, paddingVertical: 12, borderRadius: radius.card, backgroundColor: BLUSH },
 });

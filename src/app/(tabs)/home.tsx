@@ -14,7 +14,7 @@ import { isAdminRole } from '@/services';
 import { colors, radius } from '@/theme';
 
 
-function Carousel({ sub }: { sub: SubEvent }) {
+function Carousel({ sub, isLive }: { sub: SubEvent; isLive?: boolean }) {
   const { t, pn } = useLang();
   const { data } = useAsync(() => photoService.forSubEvent(sub.id), [sub.id]);
   const n = now();
@@ -25,7 +25,7 @@ function Carousel({ sub }: { sub: SubEvent }) {
         <Txt font="display" size={24} accessibilityRole="header" latin>{pn(sub.name)}</Txt>
         <Link href={{ pathname: '/event/[id]', params: { id: sub.id } }} asChild>
           <Pressable hitSlop={8} accessibilityRole="link">
-            <Txt font="bodySemi" size={14} color={colors.maroon}>
+            <Txt font={isLive ? 'bodySemi' : 'body'} size={14} color={isLive ? colors.ink : colors.muted}>
               {isYesterday ? `${t('common.yesterday')} · ` : ''}{t('common.photos', { count: sub.photoCount })}
             </Txt>
           </Pressable>
@@ -92,7 +92,7 @@ export default function Home() {
         </View>
         <Link href="/my-events" asChild>
           <Pressable accessibilityRole="link" accessibilityHint={t('home.switchEvent')} style={({ pressed }) => [{ gap: 4 }, pressed && { opacity: 0.7 }]}>
-            <Txt font="display" size={30} color={colors.maroon} numberOfLines={2}>{c ? l(c.title) : ' '}</Txt>
+            <Txt font="display" size={28} color={colors.maroon} numberOfLines={2}>{c ? l(c.title) : ' '}</Txt>
             <View style={styles.switchRow}>
               <Txt font="bodySemi" size={13} color={colors.muted}>{t('home.switchEvent')}</Txt>
               <Icon name="chevron" size={14} color={colors.muted} />
@@ -121,7 +121,7 @@ export default function Home() {
       ) : null}
 
       {[live, ...past].filter((s): s is SubEvent => !!s && s.photoCount > 0).map((s) => (
-        <View key={s.id} style={{ marginTop: 22 }}><Carousel sub={s} /></View>
+        <View key={s.id} style={{ marginTop: s === live ? 24 : 22 }}><Carousel sub={s} isLive={s === live} /></View>
       ))}
 
       {subs && !live && !next && !past.length ? (
@@ -139,7 +139,7 @@ export default function Home() {
             <View style={{ gap: 2, flex: 1 }}>
               <Txt font="bodySemi" latin size={15}>{pn(next.name)}</Txt>
               <Txt size={13} color={colors.muted}>
-                {dayLabel(t, new Date(next.startsAt), n)} {hhmm(new Date(next.startsAt))} · {l(next.place)}
+                {dayLabel(t, new Date(next.startsAt), n)} {hhmm(new Date(next.startsAt))} · {l(next.place)}{next.dress ? ` · ${t('common.wear', { dress: l(next.dress) })}` : ''}
               </Txt>
             </View>
             <Icon name={nextInCal ? 'check' : 'calendar'} size={18} color={colors.maroon} />
@@ -167,5 +167,5 @@ const styles = StyleSheet.create({
   adminPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.maroon },
   adminRow: { marginHorizontal: 20, marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.privateLine, backgroundColor: colors.paper },
   empty: { marginHorizontal: 20, marginTop: 24, padding: 24, gap: 14, alignItems: 'center', borderRadius: radius.panel, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.lineStrong },
-  next: { marginHorizontal: 20, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  next: { marginHorizontal: 20, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.card, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

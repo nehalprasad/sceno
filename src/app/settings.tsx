@@ -22,8 +22,8 @@ export default function Settings() {
   return (
     <Page>
       <TopBar />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, gap: 20, paddingBottom: 40 }}>
-        <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header" style={{ marginTop: 8 }}>{t('settings.title')}</Txt>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 8, gap: 10, paddingBottom: 40 }}>
+        <Txt font="display" size={34} accessibilityRole="header" style={{ marginTop: 4 }}>{t('settings.title')}</Txt>
         <Group title={t('settings.app')}>
           <Row label={t('profile.language')} value={langName(lang)} onPress={() => setLangOpen(true)} />
           <LangSheet visible={langOpen} onClose={() => setLangOpen(false)} />
@@ -40,14 +40,14 @@ export default function Settings() {
           <Row label={t('settings.othersDownload')} toggle={!!p?.othersDownload} onToggle={(v) => set({ othersDownload: v })} last />
         </Group>
         <Group title={t('settings.help')}>
-          <Row label={t('settings.support')} sub={t('settings.supportSub')} onPress={() => Linking.openURL(SUPPORT_WA)} />
+          <Row label={t('settings.support')} value={t('settings.supportSub')} onPress={() => Linking.openURL(SUPPORT_WA)} />
           <Row label={t('settings.policy')} onPress={() => Linking.openURL(POLICY_URL)} last />
         </Group>
         <Pressable accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }} onPress={() => Alert.alert(t('profile.deleteAcct'), t('profile.deleteConfirm'), [
           { text: t('common.cancel'), style: 'cancel' },
           { text: t('profile.deleteAcct'), style: 'destructive', onPress: async () => { await auth.deleteAccount(); setUser(null); router.replace('/'); } },
         ])}>
-          <Txt font="bodySemi" size={14} color={colors.danger}>{t('profile.deleteAcct')}</Txt>
+          <Txt font="bodyMedium" size={14} color={colors.danger}>{t('settings.deleteAcct')}</Txt>
         </Pressable>
         <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('settings.version', { v: Constants.expoConfig?.version ?? '1.0' })}</Txt>
       </ScrollView>

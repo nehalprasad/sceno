@@ -83,7 +83,7 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: 20, paddingBottom: 22, gap: 6 },
+  head: { paddingHorizontal: 20, paddingBottom: 22, gap: 8 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   filters: { gap: 8, paddingHorizontal: 20, paddingVertical: 14 },
   slot: { paddingHorizontal: 20, paddingBottom: 8, letterSpacing: 0.7, textTransform: 'uppercase' },

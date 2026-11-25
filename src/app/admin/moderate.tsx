@@ -49,11 +49,14 @@ export default function Moderate() {
         {withPhotos.map((s) => <Chip key={s.id} label={pn(s.name)} active={!showHeld && active?.id === s.id} onPress={() => { setSubId(s.id); setSel([]); }} />)}
       </ScrollView>
       {showHeld ? <>
-        <Txt font="display" size={36} accessibilityRole="header">{t('access.pendingTab', { count: held!.length })}</Txt>
+        <Txt font="display" size={28} accessibilityRole="header">{t('access.pendingTab', { count: held!.length })}</Txt>
         <Txt size={14} color={colors.muted}>{t('access.waitingNote')} · {t('moderate.tapToSelect')}</Txt>
       </> : active ? <>
-        <Txt font="display" latin size={36} accessibilityRole="header">{active.name}</Txt>
-        <Txt size={14} color={colors.muted}>{t('moderate.adminView', { count: active.photoCount })} · {t('moderate.tapToSelect')}</Txt>
+        <View style={styles.head}>
+          <Txt font="display" latin size={28} accessibilityRole="header">{active.name}</Txt>
+          <Txt size={13} color={colors.muted}>{t('moderate.adminView', { count: active.photoCount })}</Txt>
+        </View>
+        {sel.length ? null : <Txt size={13} color={colors.muted}>{t('moderate.tapToSelect')}</Txt>}
       </> : null}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.grid}>
         {(photos ?? []).map((p) => {
@@ -62,7 +65,8 @@ export default function Moderate() {
             <View key={p.id}>
               <PhotoTile uri={p.thumb ?? p.uri} accent={active?.accent ?? accentOf(p.subEventId)} style={[{ width: tile, height: tile, borderRadius: radius.tile }, n >= 0 && styles.on]}
                 onPress={() => toggle(p.id)} label={t('event.openPhoto', { name: p.uploadedBy.name })} />
-              {n >= 0 ? <View style={styles.badge} pointerEvents="none"><Txt font="bodyBold" size={12} color={colors.ivory}>{n + 1}</Txt></View> : null}
+              {n >= 0 ? <View style={styles.badge} pointerEvents="none"><Txt font="bodyBold" size={12} color={colors.ivory}>{n + 1}</Txt></View>
+                : sel.length ? <View style={styles.ring} pointerEvents="none" /> : null}
             </View>
           );
         })}
@@ -87,7 +91,9 @@ export default function Moderate() {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingVertical: 16 },
-  on: { borderWidth: 3, borderColor: colors.maroon, opacity: 0.85 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingVertical: 8 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 6 },
+  on: { borderWidth: 3, borderColor: colors.maroon },
+  ring: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#FFFDF8' },
   badge: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
 });

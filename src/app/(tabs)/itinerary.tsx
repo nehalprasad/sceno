@@ -74,14 +74,12 @@ export default function Itinerary() {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top + 8 }}>
+      <View style={styles.topRow}><LangToggle /></View>
       <View style={styles.header}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header">{t('itinerary.title')}</Txt>
-          {c ? <Txt size={14} color={colors.muted} numberOfLines={1}>{l(c.title)} · {l(c.venue)}</Txt> : null}
-        </View>
-        <LangToggle />
+        <Txt font="display" size={34} color={colors.maroon} accessibilityRole="header">{t('itinerary.title')}</Txt>
+        {c ? <Txt size={14} color={colors.muted} numberOfLines={1}>{l(c.title)} · {l(c.venue)}</Txt> : null}
       </View>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         {days.map((d) => (
           <View key={d.key} style={styles.day}>
             <Txt font="display" size={22} accessibilityRole="header">
@@ -96,9 +94,10 @@ export default function Itinerary() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14, flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
-  day: { paddingHorizontal: 20, paddingTop: 28, gap: 12 },
-  card: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: radius.panel, paddingHorizontal: 18, paddingVertical: 16, gap: 8 },
+  topRow: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 4, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44 },
+  header: { paddingHorizontal: 20, paddingTop: 8, gap: 4 },
+  day: { paddingHorizontal: 20, paddingTop: 18, gap: 10 },
+  card: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   livePill: { backgroundColor: colors.ink, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
   privPill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: colors.privateLine, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radius.pill },
