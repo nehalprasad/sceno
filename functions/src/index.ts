@@ -2,7 +2,7 @@
  * Sceno Cloud Functions (asia-south1).
  *
  * Auth        sendOtp, verifyOtp           WhatsApp code via MSG91 (SMS fallback) -> Firebase custom token
- * Events      createCelebration, joinCelebration, publishStory, remindInvites
+ * Events      createCelebration, updateWedding, joinCelebration, publishStory, remindInvites
  * Gate pass   issueGatePasses, redeemGatePass (gatePass.ts)
  * Photos      onPhotoCreated, onPhotoUpdated (all counters), reportPhoto, purgePhotos, purgeDeleted (daily)
  * Account     deleteAccount
@@ -185,6 +185,25 @@ const WEDDING = [
 type FunctionInput = string | { name: string; startsAt?: string; venue?: string };
 const MAX_DAYS = 14;
 
+/** The Couple's two names, trimmed; refuses unless both are there. */
+function parseCouple(couple: unknown): string[] {
+  const names = Array.isArray(couple) ? couple.map((n) => String(n ?? '').trim().slice(0, 40)) : [];
+  if (names.length !== 2 || names.some((n) => !n)) throw new HttpsError('invalid-argument', 'couple');
+  return names;
+}
+/** Admin phones, de-duplicated; refuses any that isn't a full international number. */
+function parsePhones(adminPhones: unknown): string[] {
+  const phones = [...new Set((Array.isArray(adminPhones) ? adminPhones : []).map((p) => String(p).replace(/[\s-]/g, '')))];
+  if (phones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new HttpsError('invalid-argument', 'phone');
+  return phones;
+}
+/** The known functions ticked, in Wedding order, each with what was sent for it. */
+function parseFunctions(functions: unknown) {
+  const sent = new Map((Array.isArray(functions) ? functions : []).map((f) => (typeof f === 'string' ? [f, {}] : [String(f?.name), f ?? {}]) as [string, Partial<Exclude<FunctionInput, string>>]));
+  return WEDDING.filter((s) => sent.has(s.name)).map((s) => ({ ...s, sent: sent.get(s.name)! }));
+}
+const venueOf = (f: { venue?: string }, city: string) => String(f.venue ?? '').trim().slice(0, 80) || city;
+
 /** Reserves joinCodes/{code} for this event: "ishan-pinki", then "ishan-pinki-2", "-3"... */
 async function claimJoinCode(slug: string, cid: string): Promise<string> {
   for (let n = 1; n < 50; n++) {
@@ -226,10 +245,8 @@ export const createCelebration = onCall(async (req) => {
   const { couple, city, private: priv, startsAt, endsAt, functions, adminPhones } = req.data as {
     couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: FunctionInput[]; adminPhones?: string[];
   };
-  const names = Array.isArray(couple) ? couple.map((n) => String(n ?? '').trim().slice(0, 40)) : [];
-  if (names.length !== 2 || names.some((n) => !n)) throw new HttpsError('invalid-argument', 'couple');
-  const phones = [...new Set((Array.isArray(adminPhones) ? adminPhones : []).map((p) => String(p).replace(/[\s-]/g, '')))];
-  if (phones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new HttpsError('invalid-argument', 'phone');
+  const names = parseCouple(couple);
+  const phones = parsePhones(adminPhones);
   const title = names.join(' & ');
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'wedding';
   // Random id underneath; the link uses a readable code from the names ("riya-dev"), numbered if taken.
@@ -259,14 +276,13 @@ export const createCelebration = onCall(async (req) => {
   }
   // Only the functions named. One with a time keeps it; the rest sit on the first day with the time left to set.
   // None named = one "Wedding day" function. No invented dates or times.
-  const sent = new Map((Array.isArray(functions) ? functions : []).map((f) => (typeof f === 'string' ? [f, {}] : [String(f?.name), f ?? {}]) as [string, Partial<Exclude<FunctionInput, string>>]));
-  const picked = WEDDING.filter((s) => sent.has(s.name));
-  const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4' }];
+  const picked = parseFunctions(functions);
+  const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4', sent: {} as Partial<Exclude<FunctionInput, string>> }];
   for (const s of list) {
-    const f = sent.get(s.name) ?? {};
+    const f = s.sent;
     const at = f.startsAt ? new Date(f.startsAt) : null;
     const timed = !!at && !isNaN(at.getTime());
-    const venue = String(f.venue ?? '').trim().slice(0, 80) || String(city || '');
+    const venue = venueOf(f, String(city || ''));
     b.set(cref.collection('subEvents').doc(), {
       name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(timed ? at : start), timeTbd: !timed,
       place: { en: venue }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
@@ -275,6 +291,77 @@ export const createCelebration = onCall(async (req) => {
   await b.commit();
   console.log('createCelebration', { representative: uid, weddingId: cref.id, admins: admins.size });
   return { id: cref.id };
+});
+
+/**
+ * A Representative edits a Wedding they set up (admin/, request from shared/wedding.mjs weddingRequest).
+ * Functions are matched by name: ticked ones are added or updated, unticked ones removed only if they have no photos.
+ * Gate passes, photos and Guests are kept. Listed admin phones become admins; admins with a phone left off the list become Guests (never the Representative).
+ */
+export const updateWedding = onCall(async (req) => {
+  const uid = requireRepresentative(req);
+  const { weddingId, couple, city, startsAt, endsAt, functions, adminPhones } = req.data as {
+    weddingId: string; couple: string[]; city: string; startsAt: string; endsAt: string; functions?: FunctionInput[]; adminPhones?: string[];
+  };
+  const cref = db.doc(`celebrations/${String(weddingId)}`);
+  const w = await cref.get();
+  if (!w.exists || w.get('representativeId') !== uid) throw new HttpsError('permission-denied', 'not_yours');
+  const names = parseCouple(couple);
+  const place = String(city ?? '').trim();
+  if (!place) throw new HttpsError('invalid-argument', 'city');
+  const phones = parsePhones(adminPhones);
+  const start = new Date(startsAt).getTime(), end = new Date(endsAt).getTime();
+  if (!(end > start && end - start <= MAX_DAYS * 86400000)) throw new HttpsError('invalid-argument', 'dates');
+  const picked = parseFunctions(functions);
+  if (!picked.length) throw new HttpsError('invalid-argument', 'functions');
+  const timeOf = (f: { startsAt?: string }) => { const t = f.startsAt ? new Date(f.startsAt).getTime() : NaN; return isNaN(t) ? null : t; };
+  const outside = picked.find((s) => { const t = timeOf(s.sent); return t !== null && (t < start || t > end); });
+  if (outside) throw new HttpsError('invalid-argument', `outside:${outside.name}`);
+
+  const subs = (await cref.collection('subEvents').get()).docs;
+  const gone = subs.filter((d) => !picked.some((s) => s.name === d.get('name')));
+  for (const d of gone) {
+    const photos = (await cref.collection('photos').where('subEventId', '==', d.id).limit(1).get()).size;
+    if (photos || d.get('photoCount') > 0) throw new HttpsError('failed-precondition', `has_photos:${d.get('name')}`);
+  }
+  const members = (await cref.collection('members').get()).docs;
+  const newAdmins: { uid: string; phone: string; name: string; isNew: boolean }[] = [];
+  const kept = new Set<string>();
+  for (const phone of phones) {
+    const a = await uidForPhone(phone);
+    kept.add(a.uid);
+    const m = members.find((x) => x.id === a.uid);
+    if (m?.get('role') !== 'admin' && !newAdmins.some((x) => x.uid === a.uid)) newAdmins.push({ ...a, phone, isNew: !m });
+  }
+
+  // Only admins the form showed (those with a phone) can be left off; the rest are never touched.
+  const dropped = members.filter((m) => m.get('role') === 'admin' && m.id !== uid && m.get('phone') && !kept.has(m.id));
+
+  const b = db.batch();
+  for (const m of dropped) b.update(m.ref, { role: 'guest' });
+  b.update(cref, {
+    title: { en: names.join(' & ') }, city: { en: place }, venue: { en: place },
+    startsAt: Timestamp.fromMillis(start), endsAt: Timestamp.fromMillis(end),
+    'stats.guests': FieldValue.increment(newAdmins.filter((a) => a.isNew).length),
+    updatedAt: FieldValue.serverTimestamp(), // always a change, so onCelebrationWritten recounts functions
+  });
+  for (const d of gone) b.delete(d.ref);
+  const priv = !!w.get('private');
+  for (const s of picked) {
+    const t = timeOf(s.sent);
+    const fields = { startsAt: Timestamp.fromMillis(t ?? start), timeTbd: t === null, place: { en: venueOf(s.sent, place) } };
+    const have = subs.find((d) => d.get('name') === s.name);
+    if (have) b.update(have.ref, fields);
+    else b.set(cref.collection('subEvents').doc(), { name: s.name, accent: s.accent, ...fields, private: s.name === 'Pheras' && priv, photoCount: 0, guestCount: 0 });
+  }
+  for (const a of newAdmins) {
+    const ref = cref.collection('members').doc(a.uid);
+    if (a.isNew) b.set(ref, { uid: a.uid, name: a.name, phone: a.phone, relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
+    else b.update(ref, { role: 'admin', events: 'all' });
+  }
+  await b.commit();
+  console.log('updateWedding', { representative: uid, weddingId: cref.id, removed: gone.length });
+  return { ok: true };
 });
 
 /** Anyone signed in with the invite link joins as a guest; an existing role is never downgraded. */

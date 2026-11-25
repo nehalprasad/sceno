@@ -40,3 +40,7 @@ test('createWedding calls createCelebration then issueGatePasses', async () => {
 test('join link carries the Pass code', () => {
   assert.equal(joinLink('riya-dev', 'ABCDEFGH'), 'https://sceno.app/join/riya-dev?p=ABCDEFGH');
 });
+test('a function outside the Wedding dates is refused, naming it', () => {
+  assert.throws(() => weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-07T10:00' }] }), (e) => e.field === 'functions' && e.fn === 'Haldi');
+  assert.doesNotThrow(() => weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-05T23:00' }] }));
+});

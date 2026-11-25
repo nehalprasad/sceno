@@ -8,10 +8,10 @@ import QRCode from 'qrcode';
 import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
-import { createWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
+import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
 import { issuePasses, listPasses, myWeddings, weddingPage, type Pass } from './data';
-import { adminRows, dateRange, dayTime, isRepresentative, STATUS_LABEL, weddingStatus } from './model';
+import { adminRows, dateRange, dayTime, editForm, isRepresentative, STATUS_LABEL, weddingStatus } from './model';
 import { weddingAccountCard } from './weddingAccount';
 
 const app = document.getElementById('app')!;
@@ -87,33 +87,48 @@ function fnRow(name: string, i: number) {
       <div><label for="fnv${i}">Venue</label><input id="fnv${i}" placeholder="Leave empty to use the city"></div>
     </div></div>`;
 }
-const adminInput = (n: number) => `<div class="admin-row"><label class="sr" for="ad${n}">Admin phone ${n + 1}</label><input id="ad${n}" type="tel" inputmode="tel" placeholder="+91 98111 11111" data-admin><button class="btn link" type="button" data-remove>Remove</button></div>`;
+const adminInput = (n: number, phone = '') => `<div class="admin-row"><label class="sr" for="ad${n}">Admin phone ${n + 1}</label><input id="ad${n}" type="tel" inputmode="tel" placeholder="+91 98111 11111" value="${esc(phone)}" data-admin><button class="btn link" type="button" data-remove>Remove</button></div>`;
 const FIELD_MSG: Record<string, string> = {
   couple: 'Enter both names of the Couple.', city: 'Enter the city.', from: 'Choose the first day.',
   to: `The last day must be on or after the first, and within ${MAX_DAYS} days.`, admins: 'Check the admins’ phone numbers. Use the full number, like +91 98111 11111.',
   functions: 'Check the functions’ dates and times.',
 };
 
-function newView() {
-  show(`<a class="back" href="#/">All Weddings</a><h1>New Wedding</h1>
+/** Why the backend refused, in words; "has_photos:Pheras" and "outside:Haldi" name the function. */
+function refusal(e: unknown) {
+  const m = String((e as Error)?.message ?? e);
+  if (e instanceof WeddingFormError) return e.fn && e.field === 'functions' ? `${e.fn}’s date and time must fall within the Wedding dates.` : FIELD_MSG[e.field] ?? errorText(e);
+  const named = m.match(/^(has_photos|outside):(.+?)(?: \[\d+\])?$/);
+  if (named?.[1] === 'has_photos') return `${named[2]} already has photos, so it can’t be removed. Tick it again to keep it.`;
+  if (named?.[1] === 'outside') return `${named[2]}’s date and time must fall within the Wedding dates.`;
+  return /^phone/.test(m) ? FIELD_MSG.admins : /^dates/.test(m) ? FIELD_MSG.to : errorText(e);
+}
+
+const newView = () => formView();
+
+/** The New Wedding form; given a saved Wedding, the same form filled in to edit it. */
+function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
+  const f = edit?.form;
+  const back = edit ? `<a class="back" href="#/w/${esc(edit.id)}">Back to the Wedding</a>` : '<a class="back" href="#/">All Weddings</a>';
+  show(`${back}<h1>${edit ? 'Edit Wedding' : 'New Wedding'}</h1>
   <form id="f" novalidate>
     <section class="panel"><h2>Couple</h2>
-      <div class="grid2"><div><label for="c0">Name</label><input id="c0" autocomplete="off" autofocus></div><div><label for="c1">Name</label><input id="c1" autocomplete="off"></div></div>
-      <div class="grid2"><div><label for="dates">Wedding dates</label><input id="dates" placeholder="Pick the first and last day"><input type="hidden" id="from"><input type="hidden" id="to"></div><div><label for="city">City</label><input id="city"></div></div>
+      <div class="grid2"><div><label for="c0">Name</label><input id="c0" autocomplete="off" autofocus value="${esc(f?.couple[0])}"></div><div><label for="c1">Name</label><input id="c1" autocomplete="off" value="${esc(f?.couple[1])}"></div></div>
+      <div class="grid2"><div><label for="dates">Wedding dates</label><input id="dates" placeholder="Pick the first and last day"><input type="hidden" id="from"><input type="hidden" id="to"></div><div><label for="city">City</label><input id="city" value="${esc(f?.city)}"></div></div>
     </section>
     <section class="panel"><h2>Functions</h2><p class="note">Tick the ones this Wedding has. Leave the time empty if it isn’t fixed yet; the Couple’s admins can add it later.</p>
       <div class="fn-grid">${FUNCTIONS.map(fnRow).join('')}</div>
-      <label class="check"><input type="checkbox" id="priv"> Pheras for family only</label>
+      ${edit ? '' : '<label class="check"><input type="checkbox" id="priv"> Pheras for family only</label>'}
     </section>
     <section class="panel"><h2>Admins</h2><p class="note">Phone numbers of the people who run the Wedding in the app with you, usually the Couple or their family.</p>
-      <div id="admins">${adminInput(0)}</div>
+      <div id="admins">${(f?.admins.length ? f.admins : ['']).map((p, i) => adminInput(i, p)).join('')}</div>
       <button class="btn ghost small" type="button" id="addAdmin">Add admin</button>
     </section>
-    <section class="panel"><h2>Gate passes</h2>
+    ${edit ? '' : `<section class="panel"><h2>Gate passes</h2>
       <label for="passes">Pass codes to issue now</label><input id="passes" type="number" min="1" max="500" value="20" class="short">
-    </section>
+    </section>`}
     <p class="err" role="alert" id="err"></p>
-    <div class="actions"><a class="btn ghost" href="#/">Cancel</a><button class="btn" type="submit">Create Wedding</button></div>
+    <div class="actions"><a class="btn ghost" href="${edit ? `#/w/${esc(edit.id)}` : '#/'}">Cancel</a><button class="btn" type="submit">${edit ? 'Save' : 'Create Wedding'}</button></div>
   </form>`);
   app.querySelectorAll<HTMLElement>('.fn').forEach((row) => {
     const box = row.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -124,29 +139,52 @@ function newView() {
   const whens = [...app.querySelectorAll<HTMLInputElement>('[data-when]')].map((el) => flatpickr(el, {
     enableTime: true, time_24hr: false, minuteIncrement: 15, dateFormat: 'Y-m-d\\TH:i', altInput: true, altFormat: 'D j M, h:i K',
   }));
-  flatpickr($<HTMLInputElement>('#dates'), {
-    mode: 'range', dateFormat: 'Y-m-d', altInput: true, altFormat: 'j M Y', minDate: 'today',
+  const range = flatpickr($<HTMLInputElement>('#dates'), {
+    mode: 'range', dateFormat: 'Y-m-d', altInput: true, altFormat: 'j M Y', minDate: edit ? undefined : 'today',
     onChange: (sel) => {
       $<HTMLInputElement>('#from').value = sel[0] ? ymd(sel[0]) : '';
       $<HTMLInputElement>('#to').value = sel[1] ? ymd(sel[1]) : sel[0] ? ymd(sel[0]) : '';
       const end = sel[1] ?? sel[0];
-      whens.forEach((w) => { w.set('minDate', sel[0] ?? null); w.set('maxDate', end ? new Date(end.getTime() + 86399999) : null); if (sel[0]) w.jumpToDate(sel[0]); });
+      // Editing: bounds would silently clear a saved time; Save names any function left outside the dates instead.
+      whens.forEach((w) => { if (!edit) { w.set('minDate', sel[0] ?? null); w.set('maxDate', end ? new Date(end.getTime() + 86399999) : null); } if (sel[0]) w.jumpToDate(sel[0]); });
     },
   });
-  let n = 1;
+  if (f) { // fill in the saved Wedding: dates first, so each function's calendar is bounded by them
+    range.setDate([f.from, f.to], true);
+    for (const fn of f.functions) {
+      const i = FUNCTIONS.indexOf(fn.name);
+      if (i < 0) continue;
+      const box = $<HTMLInputElement>(`#fn${i}`);
+      box.checked = true; box.dispatchEvent(new Event('change'));
+      if (fn.at) whens[i].setDate(fn.at, true);
+      $<HTMLInputElement>(`#fnv${i}`).value = fn.venue === f.city ? '' : fn.venue;
+    }
+  }
+  let n = Math.max(1, f?.admins.length ?? 0);
   $('#addAdmin').onclick = () => { $('#admins').insertAdjacentHTML('beforeend', adminInput(n)); $<HTMLInputElement>(`#ad${n++}`).focus(); };
   $('#admins').onclick = (ev) => { const b = (ev.target as HTMLElement).closest('[data-remove]'); if (b) b.parentElement!.remove(); };
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const v = (id: string) => $<HTMLInputElement>(`#${id}`).value;
     const form: WeddingForm = {
-      couple: [v('c0'), v('c1')], city: v('city'), from: v('from'), to: v('to'), private: $<HTMLInputElement>('#priv').checked,
+      couple: [v('c0'), v('c1')], city: v('city'), from: v('from'), to: v('to'), private: !edit && $<HTMLInputElement>('#priv').checked,
       functions: FUNCTIONS.map((name, i) => ({ name, at: v(`fnat${i}`), venue: v(`fnv${i}`), on: $<HTMLInputElement>(`#fn${i}`).checked }))
         .filter((f) => f.on).map(({ name, at, venue }) => ({ name, at, venue })),
       admins: [...app.querySelectorAll<HTMLInputElement>('[data-admin]')].map((i) => i.value),
     };
-    const passes = Number(v('passes'));
     const err = $('#err');
+    const label = edit ? 'Save' : 'Create Wedding';
+    if (edit) {
+      const timed = edit.form.functions.some((x) => x.at);
+      if (timed && (form.from !== edit.form.from || form.to !== edit.form.to)
+        && !confirm('Some functions already have a date and time. Change the Wedding dates anyway? Check each function’s time before saving.')) return;
+      const btn = $<HTMLButtonElement>('#f button[type=submit]');
+      btn.disabled = true; btn.textContent = 'Saving…'; err.textContent = '';
+      try { await updateWedding(call, edit.id, form); location.hash = `#/w/${edit.id}`; }
+      catch (e) { err.textContent = refusal(e); btn.disabled = false; btn.textContent = label; }
+      return;
+    }
+    const passes = Number(v('passes'));
     if (!Number.isInteger(passes) || passes < 1 || passes > 500) { err.textContent = 'Issue between 1 and 500 Pass codes.'; return; }
     const btn = $<HTMLButtonElement>('#f button[type=submit]');
     btn.disabled = true; btn.textContent = 'Creating…'; err.textContent = '';
@@ -154,9 +192,8 @@ function newView() {
       const { id } = await createWedding(call, form, passes);
       location.hash = `#/w/${id}`;
     } catch (e) {
-      err.textContent = e instanceof WeddingFormError ? FIELD_MSG[e.field] ?? errorText(e)
-        : /^phone/.test((e as Error).message) ? FIELD_MSG.admins : /^dates/.test((e as Error).message) ? FIELD_MSG.to : errorText(e);
-      btn.disabled = false; btn.textContent = 'Create Wedding';
+      err.textContent = refusal(e);
+      btn.disabled = false; btn.textContent = label;
     }
   });
 }
@@ -171,7 +208,7 @@ async function weddingView(id: string) {
   const admins = adminRows(members, w.representativeId);
   const first = passes[0]?.code;
   show(`<a class="back noprint" href="#/">All Weddings</a>
-  <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><span class="status s-${st}">${STATUS_LABEL[st]}</span></div>
+  <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><div class="head-actions"><span class="status s-${st}">${STATUS_LABEL[st]}</span><a class="btn ghost small" href="#/w/${esc(w.id)}/edit">Edit</a></div></div>
   <div class="cols noprint">
     <section class="panel" aria-labelledby="pc-h">
       <div class="panel-head"><h2 id="pc-h">Pass codes</h2><span class="count">${passes.length}</span></div>
@@ -225,6 +262,8 @@ async function route() {
   const h = location.hash;
   try {
     if (h === '#/new') return newView();
+    const editing = h.match(/^#\/w\/([\w-]+)\/edit$/);
+    if (editing) { loading(); const page = await weddingPage(editing[1]); return page ? formView({ id: editing[1], form: editForm(page) }) : show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); }
     const m = h.match(/^#\/w\/([\w-]+)$/);
     if (m) return await weddingView(m[1]);
     return await listView();

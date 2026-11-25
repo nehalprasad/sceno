@@ -177,6 +177,67 @@ async function main() {
     const e = await nehal.call('createCelebration', { couple: ['Riya', ' '], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: [] }).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('couple')) throw new Error(String(e?.message ?? 'allowed'));
   });
+  console.log('\nEditing a Wedding (updateWedding)');
+  const edit = await nehal.call('createCelebration', { couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
+    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, 'Mehendi', 'Pheras'], adminPhones: [] });
+  const EID = edit.data.id;
+  await new Promise((r) => setTimeout(r, 2000)); // let the new functions' translate triggers finish first
+  const subsOf = async () => Object.fromEntries((await adb.collection(`celebrations/${EID}/subEvents`).get()).docs.map((d) => [d.get('name'), d]));
+  const orig = await subsOf();
+  const passCodes = (await nehal.call('issueGatePasses', { weddingId: EID, count: 2 })).data.codes;
+  await adb.doc(`celebrations/${EID}/photos/p1`).set({ subEventId: orig.Pheras.id, url: 'x', state: 'visible', private: false, uploaderId: 'nehal', takenAt: admin.fs.Timestamp.now() });
+  const req = (over = {}) => ({ weddingId: EID, couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
+    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }], adminPhones: [], ...over });
+  await expectOk('changes the dates, names and city', async () => {
+    await nehal.call('updateWedding', req({ couple: ['Isha', 'Omkar'], city: 'Goa', endsAt: '2026-12-05T18:29:00.000Z' }));
+    const w = await adb.doc(`celebrations/${EID}`).get();
+    if (w.get('title.en') !== 'Isha & Omkar' || w.get('city.en') !== 'Goa' || w.get('endsAt').toDate().toISOString() !== '2026-12-05T18:29:00.000Z') throw new Error(JSON.stringify(w.data()));
+  });
+  await expectOk("changes a function's time and venue, keeping the same function", async () => {
+    await nehal.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-03T08:30:00.000Z', venue: 'Pool' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }] }));
+    const h = (await subsOf()).Haldi;
+    if (h.id !== orig.Haldi.id || h.get('timeTbd') || h.get('startsAt').toDate().toISOString() !== '2026-12-03T08:30:00.000Z' || h.get('place.en') !== 'Pool') throw new Error(JSON.stringify(h.data()));
+  });
+  await expectOk('adds a newly ticked function', async () => {
+    await nehal.call('updateWedding', req({ functions: [...req().functions, { name: 'Sangeet', startsAt: '2026-12-04T14:00:00.000Z', venue: 'Hall' }] }));
+    const s = (await subsOf()).Sangeet;
+    if (!s || s.get('timeTbd') || s.get('photoCount') !== 0) throw new Error('no Sangeet');
+  });
+  await expectOk('removes an unticked function with no photos', async () => {
+    await nehal.call('updateWedding', req({ functions: req().functions.filter((f) => f.name !== 'Mehendi') }));
+    const s = await subsOf();
+    if (s.Mehendi || s.Sangeet) throw new Error(Object.keys(s).join());
+  });
+  await expectOk('refuses to remove a function that has photos, naming it', async () => {
+    const e = await nehal.call('updateWedding', req({ functions: [req().functions[0]] })).then(() => null, (x) => x);
+    if (!String(e?.message).startsWith('has_photos:Pheras')) throw new Error(String(e?.message ?? 'allowed'));
+    if (!(await subsOf()).Pheras) throw new Error('Pheras removed');
+  });
+  await expectOk('refuses a function outside the Wedding dates, naming it', async () => {
+    const e = await nehal.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-09T05:00:00.000Z', venue: '' }, { name: 'Pheras', venue: '' }] })).then(() => null, (x) => x);
+    if (!String(e?.message).startsWith('outside:Haldi')) throw new Error(String(e?.message ?? 'allowed'));
+  });
+  await expectOk('keeps photos and Gate passes; the join preview follows the edit', async () => {
+    if (!(await adb.doc(`celebrations/${EID}/photos/p1`).get()).exists) throw new Error('photo gone');
+    if ((await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size !== passCodes.length) throw new Error('passes changed');
+    await new Promise((r) => setTimeout(r, 1500)); // the preview trigger runs after the edit
+    const pv = await adb.doc(`invitePreviews/${EID}`).get();
+    if (pv.get('title.en') !== 'Isha & Om' || pv.get('subEventCount') !== 2) throw new Error(JSON.stringify(pv.data()));
+  });
+  await expectOk('adds an admin by phone', async () => {
+    await nehal.call('updateWedding', req({ adminPhones: ['+919844444444'] }));
+    const ms = await adb.collection(`celebrations/${EID}/members`).where('role', '==', 'admin').get();
+    if (ms.size !== 2) throw new Error(`admins ${ms.size}`);
+  });
+  await expectOk('an admin left off the list becomes a Guest; the Representative stays admin', async () => {
+    await nehal.call('updateWedding', req());
+    const ms = (await adb.collection(`celebrations/${EID}/members`).get()).docs;
+    const roles = Object.fromEntries(ms.map((m) => [m.get('phone') || m.id, m.get('role')]));
+    if (roles['+919844444444'] !== 'guest' || ms.find((m) => m.id === 'nehal').get('role') !== 'admin') throw new Error(JSON.stringify(roles));
+  });
+  await expectDenied('another Representative cannot edit it', async () => (await as('other-rep', { representative: true })).call('updateWedding', req()));
+  await expectDenied('a non-Representative cannot edit it', () => priya.call('updateWedding', req()));
+
   await expectOk('new event shows up in "My events" (collection-group query, as the app does)', async () => {
     const s = await getDocs(query(collectionGroup(nehal.db, 'members'), where('uid', '==', 'nehal')));
     const ids = s.docs.map((d) => d.ref.parent.parent.id);

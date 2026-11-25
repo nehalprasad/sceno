@@ -13,7 +13,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 export class WeddingFormError extends Error {
-  constructor(field) { super(field); this.field = field; }
+  /** @param {string} field @param {string} [fn] the function at fault, when one is */
+  constructor(field, fn) { super(fn ? `${field}:${fn}` : field); this.field = field; this.fn = fn; }
 }
 
 /** Longest Wedding createCelebration accepts (its MAX_DAYS). */
@@ -49,7 +50,9 @@ export function weddingRequest(form) {
     const { name, at, venue } = typeof f === 'string' ? { name: f } : f;
     if (!FUNCTIONS.includes(name)) throw new WeddingFormError('functions');
     const when = at ? TIME.test(at) && istValid(`${at}:00`) : null;
-    if (at && !when) throw new WeddingFormError('functions');
+    if (at && !when) throw new WeddingFormError('functions', name);
+    // Same rule as updateWedding's "outside:<function>" (functions/src/index.ts), caught here first.
+    if (when && (when < start || when > end)) throw new WeddingFormError('functions', name);
     return when ? { name, startsAt: when.toISOString(), venue: String(venue ?? '').trim() } : { name, venue: String(venue ?? '').trim() };
   });
   const adminPhones = (form.admins ?? []).map(normalisePhone).filter(Boolean);
@@ -70,6 +73,9 @@ export async function createWedding(call, form, passes) {
   const { codes } = await call('issueGatePasses', { weddingId: id, count: passes });
   return { id, codes };
 }
+
+/** Saves a Representative's edits to a Wedding they set up. */
+export const updateWedding = (call, weddingId, form) => call('updateWedding', { weddingId, ...weddingRequest(form) });
 
 /** The link a Guest opens (or scans) to enter with this Pass code filled in. */
 export const joinLink = (joinCode, passCode) => `https://sceno.app/join/${encodeURIComponent(joinCode)}?p=${encodeURIComponent(passCode)}`;

@@ -1,6 +1,6 @@
 export declare const FUNCTIONS: readonly string[];
 export declare const FUNCTIONS_HI: Readonly<Record<string, string>>;
-export declare class WeddingFormError extends Error { field: string; }
+export declare class WeddingFormError extends Error { field: string; fn?: string; }
 export interface WeddingFunctionInput { name: string; at?: string; venue?: string }
 export interface WeddingForm {
   couple: string[]; city: string; from: string; to?: string; private?: boolean;
@@ -11,3 +11,4 @@ export declare function weddingRequest(form: WeddingForm): Record<string, unknow
 export declare function createWedding(call: (name: string, data: unknown) => Promise<any>, form: WeddingForm, passes: number): Promise<{ id: string; codes: string[] }>;
 export declare function joinLink(joinCode: string, passCode: string): string;
 export declare const MAX_DAYS: number;
+export declare function updateWedding(call: (name: string, data: unknown) => Promise<any>, weddingId: string, form: WeddingForm): Promise<unknown>;

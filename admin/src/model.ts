@@ -37,3 +37,21 @@ export function adminRows(members: MemberLike[], representativeId: string): Admi
 }
 
 export const isRepresentative = (claims: Record<string, unknown>) => claims.representative === true;
+
+/** "YYYY-MM-DDTHH:mm" in India time. */
+const istLocal = (x: Date) => new Date(x.getTime() + 330 * 60000).toISOString().slice(0, 16);
+
+/** A saved Wedding as the New Wedding form's values (shared/wedding.mjs WeddingForm), for Edit. */
+export function editForm(page: {
+  wedding: { title: string; city: string; startsAt: Date; endsAt: Date; representativeId: string };
+  functions: { name: string; startsAt: Date; timeTbd: boolean; place: string }[];
+  members: MemberLike[];
+}) {
+  const { wedding: w } = page;
+  const [a = '', b = ''] = w.title.split(' & ');
+  return {
+    couple: [a, b], city: w.city, from: istLocal(w.startsAt).slice(0, 10), to: istLocal(w.endsAt).slice(0, 10),
+    functions: page.functions.map((f) => ({ name: f.name, at: f.timeTbd ? '' : istLocal(f.startsAt), venue: f.place })),
+    admins: page.members.filter((m) => m.role === 'admin' && m.uid !== w.representativeId).map((m) => m.phone ?? '').filter(Boolean),
+  };
+}

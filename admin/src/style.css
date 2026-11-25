@@ -32,6 +32,7 @@ h2 { font: 700 22px/1.2 var(--display); color: var(--maroon-deep); margin: 0; }
 .back::before { content: '‹ '; }
 
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.head-actions { display: flex; align-items: center; gap: 12px; }
 .panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px; margin-bottom: 16px; }
 .panel h2 + * { margin-top: 12px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
