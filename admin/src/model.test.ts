@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { adminRows, dateRange, dayTime, isRepresentative, weddingStatus } from './model';
+
+const d = (s: string) => new Date(s);
+
+describe('weddingStatus', () => {
+  const s = d('2026-12-02T18:30:00Z'), e = d('2026-12-05T18:29:00Z');
+  it('is upcoming before, live during, done after', () => {
+    expect(weddingStatus(s, e, d('2026-12-01T00:00:00Z'))).toBe('upcoming');
+    expect(weddingStatus(s, e, d('2026-12-04T00:00:00Z'))).toBe('live');
+    expect(weddingStatus(s, e, d('2026-12-06T00:00:00Z'))).toBe('done');
+  });
+});
+
+describe('dateRange (India time)', () => {
+  it('collapses a shared month and a single day', () => {
+    expect(dateRange(d('2026-12-02T18:30:00Z'), d('2026-12-05T18:29:00Z'))).toBe('3–5 Dec 2026');
+    expect(dateRange(d('2026-12-02T18:30:00Z'), d('2026-12-03T18:29:00Z'))).toBe('3 Dec 2026');
+    expect(dateRange(d('2026-12-30T18:30:00Z'), d('2027-01-02T18:29:00Z'))).toBe('31 Dec 2026 – 2 Jan 2027');
+  });
+});
+
+describe('adminRows', () => {
+  it('lists admins other than the Representative; joined once they have a Sceno name', () => {
+    const rows = adminRows([
+      { uid: 'rep', role: 'admin', name: 'Asha', phone: '' },
+      { uid: 'a', role: 'admin', name: '', phone: '+919811111111' },
+      { uid: 'b', role: 'admin', name: 'Dev', phone: '+919822222222' },
+      { uid: 'g', role: 'guest', name: 'Priya', phone: '' },
+    ], 'rep');
+    expect(rows).toEqual([
+      { phone: '+919811111111', name: '', joined: false },
+      { phone: '+919822222222', name: 'Dev', joined: true },
+    ]);
+  });
+});
+
+describe('isRepresentative', () => {
+  it('needs the claim to be exactly true', () => {
+    expect(isRepresentative({ representative: true })).toBe(true);
+    expect(isRepresentative({ representative: 'true' })).toBe(false);
+    expect(isRepresentative({})).toBe(false);
+  });
+});
+
+describe('dayTime', () => {
+  it('shows India time with am/pm', () => {
+    expect(dayTime(d('2027-01-18T05:00:00Z'))).toBe('Mon 18 Jan, 10:30 am');
+  });
+});

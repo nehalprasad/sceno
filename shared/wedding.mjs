@@ -1,0 +1,73 @@
+/**
+ * Creating a Wedding, shared by the Representative website (admin/) and scripts/create-wedding.mjs.
+ * Turns what a Representative typed into the createCelebration request, then issues Gate passes.
+ * Dates and times are typed in India time (IST, +05:30).
+ */
+
+/** The functions createCelebration knows (its WEDDING list in functions/src/index.ts). */
+export const FUNCTIONS = ['Haldi', 'Mehendi', 'Sangeet', 'Pheras', 'Reception'];
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+export class WeddingFormError extends Error {
+  constructor(field) { super(field); this.field = field; }
+}
+
+/** Longest Wedding createCelebration accepts (its MAX_DAYS). */
+export const MAX_DAYS = 14;
+const ist = (local) => new Date(`${local}+05:30`);
+/** A real date and time in IST, or null for "2026-02-31" or "25:99". */
+const istValid = (local) => {
+  const asUtc = new Date(`${local}Z`); // round-trips only if no field rolled over
+  return !isNaN(asUtc.getTime()) && asUtc.toISOString().startsWith(local) ? ist(local) : null;
+};
+
+/** "+91 98111 11111" → "+919811111111"; a bare 10-digit number is Indian. */
+export function normalisePhone(s) {
+  const p = String(s ?? '').replace(/[\s()-]/g, '');
+  return /^\d{10}$/.test(p) ? `+91${p}` : p;
+}
+
+/**
+ * @param {{ couple: string[], city: string, from: string, to?: string, private?: boolean,
+ *   functions: (string | { name: string, at?: string, venue?: string })[], admins: string[] }} form
+ */
+export function weddingRequest(form) {
+  const couple = (form.couple ?? []).map((n) => String(n ?? '').trim());
+  if (couple.length !== 2 || couple.some((n) => !n)) throw new WeddingFormError('couple');
+  const city = String(form.city ?? '').trim();
+  if (!city) throw new WeddingFormError('city');
+  const start = DAY.test(form.from ?? '') && istValid(`${form.from}T00:00:00`);
+  if (!start) throw new WeddingFormError('from');
+  const to = form.to || form.from;
+  const end = DAY.test(to) && istValid(`${to}T23:59:00`);
+  if (!end || end <= start || end - start > MAX_DAYS * 86400000) throw new WeddingFormError('to');
+  const functions = (form.functions ?? []).map((f) => {
+    const { name, at, venue } = typeof f === 'string' ? { name: f } : f;
+    if (!FUNCTIONS.includes(name)) throw new WeddingFormError('functions');
+    const when = at ? TIME.test(at) && istValid(`${at}:00`) : null;
+    if (at && !when) throw new WeddingFormError('functions');
+    return when ? { name, startsAt: when.toISOString(), venue: String(venue ?? '').trim() } : { name, venue: String(venue ?? '').trim() };
+  });
+  const adminPhones = (form.admins ?? []).map(normalisePhone).filter(Boolean);
+  if (adminPhones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new WeddingFormError('admins');
+  return {
+    couple, city, private: !!form.private, functions, adminPhones,
+    startsAt: start.toISOString(),
+    endsAt: end.toISOString(),
+  };
+}
+
+/**
+ * @param {(name: string, data: unknown) => Promise<any>} call a callable-function invoker
+ * @returns {Promise<{ id: string, codes: string[] }>}
+ */
+export async function createWedding(call, form, passes) {
+  const { id } = await call('createCelebration', weddingRequest(form));
+  const { codes } = await call('issueGatePasses', { weddingId: id, count: passes });
+  return { id, codes };
+}
+
+/** The link a Guest opens (or scans) to enter with this Pass code filled in. */
+export const joinLink = (joinCode, passCode) => `https://sceno.app/join/${encodeURIComponent(joinCode)}?p=${encodeURIComponent(passCode)}`;

@@ -1,9 +1,9 @@
 /**
- * A Representative creates a Wedding from the command line, until the web tool exists (decision 09).
- * It signs in as the Representative, calls createCelebration, then issueGatePasses, and prints
- * the Wedding id and its Pass codes.
+ * A Representative creates a Wedding from the command line (the website in admin/ does the same).
+ * It signs in as the Representative and runs shared/wedding.mjs (createCelebration, then
+ * issueGatePasses), and prints the Wedding id and its Pass codes.
  *
- *   node scripts/create-wedding.mjs --as rep@example.com --couple "Riya,Dev" --date 2026-12-03 \
+ *   node scripts/create-wedding.mjs --as rep@example.com --couple "Riya,Dev" --date 2026-12-03 [--to 2026-12-05] \
  *     --city Goa --functions "Haldi,Sangeet,Pheras" --admins "+919811111111,+919822222222" [--passes 10] [--private]
  *
  * Emulators by default. For a real project set GCLOUD_PROJECT, GOOGLE_APPLICATION_CREDENTIALS and FIREBASE_API_KEY.
@@ -14,19 +14,19 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithCustomToken } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { admin, emulated, projectId } from './lib/target.mjs';
+import { createWedding, weddingRequest } from '../shared/wedding.mjs';
 
-const USAGE = 'Usage: node scripts/create-wedding.mjs --as <email> --couple "Name,Name" --date YYYY-MM-DD --city <city> [--functions "Haldi,Pheras"] [--admins "+91…,+91…"] [--passes 10] [--private]';
+const USAGE = 'Usage: node scripts/create-wedding.mjs --as <email> --couple "Name,Name" --date YYYY-MM-DD [--to YYYY-MM-DD] --city <city> [--functions "Haldi,Pheras"] [--admins "+91…,+91…"] [--passes 10] [--private]';
 const { values: v } = parseArgs({ options: {
-  as: { type: 'string' }, couple: { type: 'string' }, date: { type: 'string' }, city: { type: 'string' },
+  as: { type: 'string' }, couple: { type: 'string' }, date: { type: 'string' }, to: { type: 'string' }, city: { type: 'string' },
   functions: { type: 'string', default: '' }, admins: { type: 'string', default: '' }, passes: { type: 'string', default: '10' },
   private: { type: 'boolean', default: false },
 } });
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
-const day = /^\d{4}-\d{2}-\d{2}$/.test(v.date ?? '') ? new Date(`${v.date}T00:00:00+05:30`) : null;
+const form = { couple: list(v.couple ?? ''), city: v.city, from: v.date, to: v.to, private: v.private, functions: list(v.functions), admins: list(v.admins) };
 const passes = Number(v.passes);
-if (!v.as || !v.couple || list(v.couple).length !== 2 || !day || !v.city || !Number.isInteger(passes) || passes < 1) {
-  console.error(USAGE); process.exit(2);
-}
+try { weddingRequest(form); } catch (e) { console.error(`Bad --${e.field ?? '?'}. ${USAGE}`); process.exit(2); }
+if (!v.as || !Number.isInteger(passes) || passes < 1) { console.error(USAGE); process.exit(2); }
 const apiKey = emulated ? 'demo-key' : process.env.FIREBASE_API_KEY;
 if (!apiKey) { console.error('Set FIREBASE_API_KEY for a real project.'); process.exit(2); }
 
@@ -41,11 +41,7 @@ await signInWithCustomToken(auth, await admin.auth.getAuth().createCustomToken(r
 const call = (name, data) => httpsCallable(fns, name)(data).then((r) => r.data);
 
 try {
-  const { id } = await call('createCelebration', {
-    couple: list(v.couple), city: v.city, private: v.private, functions: list(v.functions), adminPhones: list(v.admins),
-    startsAt: day.toISOString(), endsAt: new Date(day.getTime() + 86400000 - 60000).toISOString(), // 11:59 PM IST that day
-  });
-  const { codes } = await call('issueGatePasses', { weddingId: id, count: passes });
+  const { id, codes } = await createWedding(call, form, passes);
   console.log(`Wedding id: ${id}`);
   console.log(`Pass codes (${codes.length}):`);
   for (const c of codes) console.log(`  ${c}`);

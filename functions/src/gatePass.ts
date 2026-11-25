@@ -41,6 +41,21 @@ export const issueGatePasses = onCall(async (req) => {
   return { codes };
 });
 
+/** The Wedding's Pass codes, newest first, for its admins (the Representative website). */
+export const listGatePasses = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'sign_in');
+  const { weddingId } = req.data as { weddingId: string };
+  if (typeof weddingId !== 'string' || !weddingId) throw new HttpsError('invalid-argument', 'no_event');
+  const m = await db().doc(`celebrations/${weddingId}/members/${req.auth.uid}`).get();
+  if (!m.exists || !ISSUERS.includes(m.get('role'))) throw new HttpsError('permission-denied', 'not_allowed');
+  const s = await db().collection('gatePasses').where('weddingId', '==', weddingId).get();
+  return {
+    passes: s.docs
+      .map((d) => ({ code: d.id, redemptions: (d.get('redemptions') as number) ?? 0, createdAt: d.get('createdAt')?.toMillis?.() ?? 0 }))
+      .sort((a, b) => b.createdAt - a.createdAt),
+  };
+});
+
 /** Adds the caller to the pass's Wedding as a Guest; an existing member keeps their role. */
 export const redeemGatePass = onCall(async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'sign_in');

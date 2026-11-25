@@ -1,0 +1,225 @@
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/700.css';
+import './style.css';
+import QRCode from 'qrcode';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
+import { createWedding, FUNCTIONS, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
+import { auth, call, emulated } from './firebase';
+import { issuePasses, listPasses, myWeddings, weddingPage, type Pass } from './data';
+import { adminRows, dateRange, dayTime, isRepresentative, STATUS_LABEL, weddingStatus } from './model';
+import { weddingAccountCard } from './weddingAccount';
+
+const app = document.getElementById('app')!;
+const who = document.getElementById('who')!;
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
+const show = (html: string) => { app.innerHTML = html; app.querySelector<HTMLElement>('[autofocus]')?.focus(); };
+const loading = () => show('<p class="loading">Loading…</p>');
+const errorText = (e: unknown) => {
+  const m = String((e as Error)?.message ?? e);
+  if (/not_representative|not_allowed|permission/i.test(m)) return 'This account can’t do that. Only Representatives can.';
+  if (/invalid-credential|wrong-password|user-not-found/i.test(m)) return 'That email and password don’t match. Check both and try again.';
+  if (/network|unavailable/i.test(m)) return 'Sceno can’t be reached. Check your connection and try again.';
+  return `Something went wrong: ${m}`;
+};
+
+let user: User | null = null;
+let rep = false;
+
+// ---------- Sign in ----------
+function signInView(msg = '') {
+  who.innerHTML = '';
+  show(`<section class="narrow">
+    <h1>Sign in</h1>
+    <p class="lede">For Sceno Representatives, who set up each Wedding for the Couple.</p>
+    <form id="f" class="panel" novalidate>
+      <label for="em">Email</label><input id="em" type="email" autocomplete="username" required autofocus>
+      <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p class="err" role="alert">${esc(msg)}</p>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    ${emulated ? '<p class="note">Local emulators. Make a Representative with <code>node scripts/make-representative.mjs you@example.com password</code>.</p>' : ''}
+  </section>`);
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = $<HTMLButtonElement>('#f button');
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    try { await signInWithEmailAndPassword(auth, $<HTMLInputElement>('#em').value.trim(), $<HTMLInputElement>('#pw').value); }
+    catch (e) { signInView(errorText(e)); }
+  });
+}
+
+function refusedView() {
+  show(`<section class="narrow">
+    <h1>Representatives only</h1>
+    <p class="lede">${esc(user?.email)} isn’t a Sceno Representative, so it can’t set up Weddings here. If it should be, ask Sceno to make it one, then sign in again.</p>
+    <button class="btn ghost" id="out" type="button">Sign out</button>
+  </section>`);
+  $('#out').onclick = () => signOut(auth);
+}
+
+// ---------- Weddings list ----------
+async function listView() {
+  loading();
+  const ws = await myWeddings(user!.uid);
+  show(`<div class="page-head"><h1>Your Weddings</h1><a class="btn" href="#/new">New Wedding</a></div>
+    ${ws.length ? `<ul class="list">${ws.map((w) => {
+      const st = weddingStatus(w.startsAt, w.endsAt);
+      return `<li><a href="#/w/${esc(w.id)}">
+        <span class="couple">${esc(w.title)}</span>
+        <span class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)}</span>
+        <span class="status s-${st}">${STATUS_LABEL[st]}</span></a></li>`;
+    }).join('')}</ul>`
+    : `<div class="empty"><p>No Weddings yet. Set one up for a Couple and you’ll get its Pass codes and table card.</p><a class="btn" href="#/new">New Wedding</a></div>`}`);
+}
+
+// ---------- New Wedding ----------
+function fnRow(name: string, i: number) {
+  return `<div class="fn" data-fn="${esc(name)}">
+    <label class="check"><input type="checkbox" id="fn${i}"> ${esc(name)}</label>
+    <div class="fn-fields" hidden>
+      <div><label for="fnat${i}">Date and time</label><input id="fnat${i}" type="datetime-local"></div>
+      <div><label for="fnv${i}">Venue</label><input id="fnv${i}" placeholder="Leave empty to use the city"></div>
+    </div></div>`;
+}
+const adminInput = (n: number) => `<div class="admin-row"><label class="sr" for="ad${n}">Admin phone ${n + 1}</label><input id="ad${n}" type="tel" inputmode="tel" placeholder="+91 98111 11111" data-admin><button class="btn link" type="button" data-remove>Remove</button></div>`;
+const FIELD_MSG: Record<string, string> = {
+  couple: 'Enter both names of the Couple.', city: 'Enter the city.', from: 'Choose the first day.',
+  to: `The last day must be on or after the first, and within ${MAX_DAYS} days.`, admins: 'Check the admins’ phone numbers. Use the full number, like +91 98111 11111.',
+  functions: 'Check the functions’ dates and times.',
+};
+
+function newView() {
+  show(`<a class="back" href="#/">All Weddings</a><h1>New Wedding</h1>
+  <form id="f" novalidate>
+    <section class="panel"><h2>Couple</h2>
+      <div class="grid2"><div><label for="c0">Name</label><input id="c0" autocomplete="off" autofocus></div><div><label for="c1">Name</label><input id="c1" autocomplete="off"></div></div>
+      <div class="grid3"><div><label for="from">First day</label><input id="from" type="date"></div><div><label for="to">Last day</label><input id="to" type="date"></div><div><label for="city">City</label><input id="city"></div></div>
+    </section>
+    <section class="panel"><h2>Functions</h2><p class="note">Tick the ones this Wedding has. Leave the time empty if it isn’t fixed yet; the Couple’s admins can add it later.</p>
+      ${FUNCTIONS.map(fnRow).join('')}
+      <label class="check"><input type="checkbox" id="priv"> Pheras for family only</label>
+    </section>
+    <section class="panel"><h2>Admins</h2><p class="note">Phone numbers of the people who run the Wedding in the app with you, usually the Couple or their family.</p>
+      <div id="admins">${adminInput(0)}</div>
+      <button class="btn ghost small" type="button" id="addAdmin">Add admin</button>
+    </section>
+    <section class="panel"><h2>Gate passes</h2>
+      <label for="passes">Pass codes to issue now</label><input id="passes" type="number" min="1" max="500" value="20" class="short">
+    </section>
+    <p class="err" role="alert" id="err"></p>
+    <div class="actions"><a class="btn ghost" href="#/">Cancel</a><button class="btn" type="submit">Create Wedding</button></div>
+  </form>`);
+  app.querySelectorAll<HTMLElement>('.fn').forEach((row) => {
+    const box = row.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    box.onchange = () => { row.querySelector<HTMLElement>('.fn-fields')!.hidden = !box.checked; };
+  });
+  let n = 1;
+  $('#addAdmin').onclick = () => { $('#admins').insertAdjacentHTML('beforeend', adminInput(n)); $<HTMLInputElement>(`#ad${n++}`).focus(); };
+  $('#admins').onclick = (ev) => { const b = (ev.target as HTMLElement).closest('[data-remove]'); if (b) b.parentElement!.remove(); };
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const v = (id: string) => $<HTMLInputElement>(`#${id}`).value;
+    const form: WeddingForm = {
+      couple: [v('c0'), v('c1')], city: v('city'), from: v('from'), to: v('to'), private: $<HTMLInputElement>('#priv').checked,
+      functions: FUNCTIONS.map((name, i) => ({ name, at: v(`fnat${i}`), venue: v(`fnv${i}`), on: $<HTMLInputElement>(`#fn${i}`).checked }))
+        .filter((f) => f.on).map(({ name, at, venue }) => ({ name, at, venue })),
+      admins: [...app.querySelectorAll<HTMLInputElement>('[data-admin]')].map((i) => i.value),
+    };
+    const passes = Number(v('passes'));
+    const err = $('#err');
+    if (!Number.isInteger(passes) || passes < 1 || passes > 500) { err.textContent = 'Issue between 1 and 500 Pass codes.'; return; }
+    const btn = $<HTMLButtonElement>('#f button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Creating…'; err.textContent = '';
+    try {
+      const { id } = await createWedding(call, form, passes);
+      location.hash = `#/w/${id}`;
+    } catch (e) {
+      err.textContent = e instanceof WeddingFormError ? FIELD_MSG[e.field] ?? errorText(e)
+        : /^phone/.test((e as Error).message) ? FIELD_MSG.admins : /^dates/.test((e as Error).message) ? FIELD_MSG.to : errorText(e);
+      btn.disabled = false; btn.textContent = 'Create Wedding';
+    }
+  });
+}
+
+// ---------- Wedding page ----------
+async function weddingView(id: string) {
+  loading();
+  const [page, passes] = await Promise.all([weddingPage(id), listPasses(id)]);
+  if (!page) { show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); return; }
+  const { wedding: w, functions, members } = page;
+  const st = weddingStatus(w.startsAt, w.endsAt);
+  const admins = adminRows(members, w.representativeId);
+  const first = passes[0]?.code;
+  show(`<a class="back noprint" href="#/">All Weddings</a>
+  <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><span class="status s-${st}">${STATUS_LABEL[st]}</span></div>
+  <div class="cols noprint">
+    <section class="panel" aria-labelledby="pc-h">
+      <div class="panel-head"><h2 id="pc-h">Pass codes</h2><span class="count">${passes.length}</span></div>
+      <p class="note">A Guest opens Sceno, taps <em>I have a Gate pass</em> and types one of these. Each code can be shared.</p>
+      <ul class="codes">${passes.map(passItem).join('')}</ul>
+      <form id="more" class="inline"><label for="n">Issue more</label><input id="n" type="number" min="1" max="500" value="10" class="short"><button class="btn ghost small" type="submit">Issue</button></form>
+      <p class="err" role="alert" id="perr"></p>
+    </section>
+    <div class="stack">
+      <section class="panel" aria-labelledby="fn-h"><h2 id="fn-h">Functions</h2>
+        <ul class="fns">${functions.map((f) => `<li><span class="fn-name">${esc(f.name)}</span><span class="meta">${f.timeTbd ? 'Time not set' : esc(dayTime(f.startsAt))} · ${esc(f.place)}</span></li>`).join('')}</ul>
+      </section>
+      <section class="panel" aria-labelledby="ad-h"><h2 id="ad-h">Admins</h2>
+        ${admins.length ? `<table class="admins"><tbody>${admins.map((a) => `<tr><td class="num">${esc(a.phone)}</td><td>${esc(a.name)}</td><td class="${a.joined ? 'ok' : 'wait'}">${a.joined ? 'Joined' : 'Not yet'}</td></tr>`).join('')}</tbody></table>`
+          : '<p class="note">No admins besides you.</p>'}
+      </section>
+      ${weddingAccountCard()}
+    </div>
+  </div>
+  <section class="panel card-panel" aria-labelledby="tc-h">
+    <div class="panel-head noprint"><h2 id="tc-h">Table card</h2><button class="btn small" type="button" id="print" ${first ? '' : 'disabled'}>Print card</button></div>
+    ${first ? `<div class="tent">
+      <p class="tent-couple">${esc(w.title)}</p><p class="tent-meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)}</p>
+      <img class="qr" id="qr" alt="QR code that opens Sceno with Pass code ${esc(first)}" width="200" height="200">
+      <p class="tent-line">Scan to see the plan and share photos</p>
+      <p class="tent-code">${esc(first)}</p>
+      <p class="tent-small">Or open Sceno and enter the Pass code</p>
+    </div>
+    <p class="note noprint">The QR opens <code>${esc(joinLink(w.joinCode, first))}</code></p>` : '<p class="note">Issue a Pass code to make the card.</p>'}
+  </section>`);
+  if (first) {
+    $<HTMLImageElement>('#qr').src = await QRCode.toDataURL(joinLink(w.joinCode, first), { margin: 1, width: 400, color: { dark: '#2A1A14', light: '#FFFDF8' } });
+    $('#print').onclick = () => print();
+  }
+  $('#more').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const n = Number($<HTMLInputElement>('#n').value);
+    const btn = $<HTMLButtonElement>('#more button');
+    if (!Number.isInteger(n) || n < 1 || n > 500) { $('#perr').textContent = 'Issue between 1 and 500 at a time.'; return; }
+    btn.disabled = true; btn.textContent = 'Issuing…';
+    try { await issuePasses(id, n); await weddingView(id); }
+    catch (e) { $('#perr').textContent = errorText(e); btn.disabled = false; btn.textContent = 'Issue'; }
+  });
+}
+const passItem = (p: Pass) => `<li><code>${esc(p.code.replace(/(.{4})/, '$1 '))}</code><span class="uses">${p.redemptions ? `${p.redemptions} in` : 'Unused'}</span></li>`;
+
+// ---------- Routing ----------
+async function route() {
+  if (!user) return signInView();
+  if (!rep) return refusedView();
+  const h = location.hash;
+  try {
+    if (h === '#/new') return newView();
+    const m = h.match(/^#\/w\/([\w-]+)$/);
+    if (m) return await weddingView(m[1]);
+    return await listView();
+  } catch (e) { show(`<h1>Couldn’t load this</h1><p class="err">${esc(errorText(e))}</p><a class="btn ghost" href="#/">All Weddings</a>`); }
+}
+
+onAuthStateChanged(auth, async (u) => {
+  user = u;
+  rep = u ? isRepresentative((await u.getIdTokenResult(true)).claims) : false;
+  who.innerHTML = u ? `<span>${esc(u.email)}</span><button class="btn link light" type="button" id="signout">Sign out</button>` : '';
+  document.getElementById('signout')?.addEventListener('click', () => signOut(auth));
+  route();
+});
+addEventListener('hashchange', route);

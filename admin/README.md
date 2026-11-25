@@ -1,0 +1,43 @@
+# Sceno Representative website
+
+Where a Representative signs in, creates a Wedding and gets its Gate passes, QR code and table card (ticket v2/05).
+Vite + TypeScript + the Firebase web SDK. Creating a Wedding runs `shared/wedding.mjs`, the same code as `scripts/create-wedding.mjs`.
+
+## Run locally (emulators)
+
+```bash
+npm run emulators                                   # from the repo root, if not running
+node scripts/make-representative.mjs rep@sceno.test sceno-rep-1
+npm --prefix admin install
+npm --prefix admin run dev                          # http://localhost:5175
+```
+
+With no `VITE_FIREBASE_API_KEY` set, the site talks to the emulators (project `demo-sceno`).
+Anyone without the `representative` claim who signs in sees "Representatives only".
+
+```bash
+npm --prefix admin test        # rules shown on the site (vitest)
+node --test shared/            # Wedding form → createCelebration request
+npm --prefix admin run typecheck
+```
+
+## Deploy (not done yet)
+
+Copy `.env.example` to `.env.production` and fill in the web app config, then map the Hosting targets once
+(`web` is the Guest join page in `web/`, `admin` is this site):
+
+```bash
+firebase target:apply hosting web <guest-site-id> --project <project>
+firebase target:apply hosting admin <admin-site-id> --project <project>
+firebase deploy --only functions:createCelebration,functions:listGatePasses --project <project>
+firebase deploy --only hosting:admin --project <project>
+```
+
+Representatives sign in with email and password, so turn on the Email/Password provider in Firebase Auth,
+then make each one with `GCLOUD_PROJECT=<project> node scripts/make-representative.mjs <email>` and set their password in the console.
+
+## Waiting on decisions
+
+- **03, where photos live:** the "Wedding account" card (`src/weddingAccount.ts`) is shown as Coming soon.
+- **06, roles:** an admin counts as "Joined" once their member record has a Sceno name; nothing records a sign-in yet.
+- **09, onboarding flow:** the steps follow the clean demo; the final flow may reorder them.
