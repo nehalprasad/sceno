@@ -6,7 +6,7 @@
  */
 import { createRequire } from 'node:module';
 const requireFn = createRequire(new URL('../../functions/package.json', import.meta.url));
-export const admin = { app: requireFn('firebase-admin/app'), auth: requireFn('firebase-admin/auth') };
+export const admin = { app: requireFn('firebase-admin/app'), auth: requireFn('firebase-admin/auth'), fs: requireFn('firebase-admin/firestore') };
 
 export const projectId = process.env.GCLOUD_PROJECT ?? 'demo-sceno';
 export const emulated = projectId.startsWith('demo-');

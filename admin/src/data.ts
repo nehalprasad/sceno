@@ -6,7 +6,11 @@ export interface Wedding {
   id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number;
 }
 export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string }
-export interface Pass { code: string; redemptions: number }
+/** The reusable code on the table card, QR and invite. */
+export interface CardPass { code: string; joined: number }
+/** A code that lets one Guest in. */
+export interface PersonalPass { code: string; createdAt: number; used: boolean; usedByName: string | null }
+export interface Passes { card: CardPass | null; personal: PersonalPass[] }
 
 const toWedding = (id: string, d: Record<string, any>): Wedding => ({
   id, title: d.title?.en ?? '', city: d.city?.en ?? '', joinCode: d.joinCode ?? id, representativeId: d.representativeId ?? '',
@@ -32,5 +36,8 @@ export async function weddingPage(id: string) {
   return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => m.data() as MemberLike) };
 }
 
-export const listPasses = (weddingId: string) => call<{ passes: Pass[] }>('listGatePasses', { weddingId }).then((r) => r.passes);
-export const issuePasses = (weddingId: string, count: number) => call<{ codes: string[] }>('issueGatePasses', { weddingId, count }).then((r) => r.codes);
+export const listPasses = (weddingId: string) => call<Passes>('listGatePasses', { weddingId });
+/** Issue more personal codes; with 0, just makes the card code if the Wedding has none. */
+export const issuePasses = (weddingId: string, count: number) => call<{ cardCode: string; codes: string[] }>('issueGatePasses', { weddingId, count });
+/** Turns the card code and its QR off and returns the new one. */
+export const changeCardCode = (weddingId: string) => call<{ cardCode: string }>('changeCardCode', { weddingId }).then((r) => r.cardCode);

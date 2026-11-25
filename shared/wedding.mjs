@@ -65,13 +65,14 @@ export function weddingRequest(form) {
 }
 
 /**
+ * Creates the Wedding, then its card code and `passes` personal codes (0 is fine).
  * @param {(name: string, data: unknown) => Promise<any>} call a callable-function invoker
- * @returns {Promise<{ id: string, codes: string[] }>}
+ * @returns {Promise<{ id: string, cardCode: string, codes: string[] }>}
  */
 export async function createWedding(call, form, passes) {
   const { id } = await call('createCelebration', weddingRequest(form));
-  const { codes } = await call('issueGatePasses', { weddingId: id, count: passes });
-  return { id, codes };
+  const { cardCode, codes } = await call('issueGatePasses', { weddingId: id, count: passes });
+  return { id, cardCode, codes };
 }
 
 /** Saves a Representative's edits to a Wedding they set up. */

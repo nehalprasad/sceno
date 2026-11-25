@@ -39,6 +39,7 @@ const en = {
     passCode: 'Pass code', passCodePh: '8 letters and numbers', enter: 'Enter',
     passPitch: 'Enter the Pass code from your Gate pass to see the plan and add your photos.',
     badPass: "That Pass code doesn't work. Check it and try again.",
+    passUsed: "This Pass code has already been used. Ask for your own, or scan the QR on the table card.",
     scanQr: 'Scan QR', uploadQr: 'Upload QR image', orQr: 'Or use the QR on your Gate pass',
     noQr: 'No Sceno QR in this photo', notSceno: "That QR isn't a Sceno Gate pass. Try the one on your table card or invite.",
     cameraDenied: 'Camera is off for Sceno. Upload a photo of the QR or type the Pass code instead.',

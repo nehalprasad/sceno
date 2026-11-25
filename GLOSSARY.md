@@ -43,3 +43,9 @@ _Avoid_: Invite, ticket, membership
 **Pass code**:
 The short code a Guest enters to get a Gate pass for a Wedding.
 _Avoid_: Invite code, join code
+
+**Card code**:
+A Wedding's one reusable Pass code, printed on the table card and QR and sent in the WhatsApp message. Changing it turns the old one off.
+
+**Personal code**:
+A Pass code that lets one Guest in, once. A second Guest is told it has already been used.

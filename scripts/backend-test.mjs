@@ -10,6 +10,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
 import { setLogLevel, collectionGroup, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, setDoc, serverTimestamp, updateDoc, where, Timestamp } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { migratePassKinds } from './lib/migratePassKinds.mjs';
 import { connectStorageEmulator, getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8085';
@@ -184,7 +185,8 @@ async function main() {
   await new Promise((r) => setTimeout(r, 2000)); // let the new functions' translate triggers finish first
   const subsOf = async () => Object.fromEntries((await adb.collection(`celebrations/${EID}/subEvents`).get()).docs.map((d) => [d.get('name'), d]));
   const orig = await subsOf();
-  const passCodes = (await nehal.call('issueGatePasses', { weddingId: EID, count: 2 })).data.codes;
+  await nehal.call('issueGatePasses', { weddingId: EID, count: 2 });
+  const passCount = (await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size;
   await adb.doc(`celebrations/${EID}/photos/p1`).set({ subEventId: orig.Pheras.id, url: 'x', state: 'visible', private: false, uploaderId: 'nehal', takenAt: admin.fs.Timestamp.now() });
   const req = (over = {}) => ({ weddingId: EID, couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
     functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }], adminPhones: [], ...over });
@@ -219,7 +221,7 @@ async function main() {
   });
   await expectOk('keeps photos and Gate passes; the join preview follows the edit', async () => {
     if (!(await adb.doc(`celebrations/${EID}/photos/p1`).get()).exists) throw new Error('photo gone');
-    if ((await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size !== passCodes.length) throw new Error('passes changed');
+    if ((await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size !== passCount) throw new Error('passes changed');
     await new Promise((r) => setTimeout(r, 1500)); // the preview trigger runs after the edit
     const pv = await adb.doc(`invitePreviews/${EID}`).get();
     if (pv.get('title.en') !== 'Isha & Om' || pv.get('subEventCount') !== 2) throw new Error(JSON.stringify(pv.data()));
@@ -365,9 +367,9 @@ async function main() {
       codes = (await rep.call('issueGatePasses', { weddingId: CID, count: 2 })).data.codes;
       if (codes.length !== 2 || codes.some((c) => !/^[A-Z0-9]{8}$/.test(c))) throw new Error(JSON.stringify(codes));
     });
-    await expectOk('an admin lists the Wedding\'s Pass codes, newest first', async () => {
-      const got = (await rep.call('listGatePasses', { weddingId: CID })).data.passes;
-      if (!codes.every((c) => got.some((p) => p.code === c)) || typeof got[0].redemptions !== 'number') throw new Error(JSON.stringify(got));
+    await expectOk('an admin lists the Wedding\'s Pass codes', async () => {
+      const got = (await rep.call('listGatePasses', { weddingId: CID })).data;
+      if (!codes.every((c) => got.personal.some((p) => p.code === c)) || typeof got.card?.joined !== 'number') throw new Error(JSON.stringify(got));
     });
     await expectDenied('a Guest cannot list Pass codes', () => priya.call('listGatePasses', { weddingId: CID }));
     await expectDenied('a Guest cannot issue Pass codes', () => priya.call('issueGatePasses', { weddingId: CID, count: 1 }));
@@ -415,6 +417,72 @@ async function main() {
     await expectDenied('a stranger cannot call completeBio for a Wedding', () => stranger.call('completeBio', { weddingId: CID, name: 'X' }));
     await expectDenied('a client cannot write a Gate pass', () => setDoc(doc(anon.db, 'gatePasses/HACKHACK'), { weddingId: CID }));
     for (const x of [rep, anon]) await deleteApp(x.app);
+  }
+
+  console.log('\nCard code and personal codes');
+  {
+    const rep = await as('nehal', { representative: true });
+    const guest = async () => { const a = await as(); const { user } = await signInAnonymously(getAuth(a.app)); return Object.assign(a, { uid: user.uid }); };
+    const g = await Promise.all([1, 2, 3, 4, 5].map(guest));
+    const redeem = (x, passCode) => x.call('redeemGatePass', { passCode }).then((r) => r.data.weddingId, (e) => `error:${e.message}`);
+    const list = async (weddingId) => (await rep.call('listGatePasses', { weddingId })).data;
+    const W = (await rep.call('createCelebration', { couple: ['Tara', 'Kabir'], city: 'Delhi', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: [], adminPhones: [] })).data.id;
+    let card = '', personal = [];
+    await expectOk('a new Wedding gets one card code; Issue more adds personal codes', async () => {
+      const a = (await rep.call('issueGatePasses', { weddingId: W, count: 2 })).data;
+      const b = (await rep.call('issueGatePasses', { weddingId: W, count: 1 })).data;
+      card = a.cardCode; personal = [...a.codes, ...b.codes];
+      const l = await list(W);
+      if (!card || b.cardCode !== card || personal.length !== 3 || l.card?.code !== card || l.personal.length !== 3 || personal.includes(card)) throw new Error(JSON.stringify(l));
+    });
+    await expectOk('the card code lets several Guests in and counts them', async () => {
+      for (const x of [g[0], g[1]]) if (await redeem(x, card) !== W) throw new Error('refused');
+      const l = await list(W);
+      if (l.card.joined !== 2) throw new Error(JSON.stringify(l.card));
+    });
+    await expectOk('a personal code works once, and is shown as Used', async () => {
+      if (await redeem(g[2], personal[0]) !== W) throw new Error('refused');
+      const p = (await list(W)).personal.find((x) => x.code === personal[0]);
+      if (p.used !== true) throw new Error(JSON.stringify(p));
+    });
+    await expectOk('a used personal code is refused for a second Guest with pass_used', async () => {
+      const r = await redeem(g[3], personal[0]);
+      if (!r.startsWith('error:pass_used')) throw new Error(r);
+      if ((await adb.doc(`celebrations/${W}/members/${g[3].uid}`).get()).exists) throw new Error('joined');
+    });
+    await expectOk('the same Guest redeeming their personal code again just opens the Wedding', async () => {
+      if (await redeem(g[2], personal[0]) !== W) throw new Error('refused');
+    });
+    await expectOk("a used personal code shows the Guest's name once they have a Bio", async () => {
+      await g[2].call('completeBio', { weddingId: W, name: 'Zoya Ali' });
+      const p = (await list(W)).personal.find((x) => x.code === personal[0]);
+      if (p.usedByName !== 'Zoya Ali') throw new Error(JSON.stringify(p));
+    });
+    await expectDenied('a Guest cannot change the card code', () => g[0].call('changeCardCode', { weddingId: W }));
+    await expectOk('Change card code turns the old card code off', async () => {
+      const next = (await rep.call('changeCardCode', { weddingId: W })).data.cardCode;
+      if (!next || next === card) throw new Error(next);
+      const r = await redeem(g[4], card);
+      if (!r.startsWith('error:bad_pass')) throw new Error(r);
+      if (await redeem(g[4], next) !== W) throw new Error('new code refused');
+      const l = await list(W);
+      if (l.card.code !== next || l.card.joined !== 1) throw new Error(JSON.stringify(l.card));
+    });
+    await expectOk('the migration makes the oldest pass the card and is safe to re-run', async () => {
+      const M = 'legacy-codes';
+      await adb.doc(`celebrations/${M}`).set({ kind: 'wedding', title: { en: 'Old' }, stats: { guests: 1 } });
+      await adb.doc(`celebrations/${M}/members/olduser`).set({ uid: 'olduser', role: 'guest', gatePass: 'LEGACYB2', bio: null, name: '' });
+      const at = (d) => admin.fs.Timestamp.fromDate(new Date(`2026-11-0${d}T00:00:00Z`));
+      await adb.doc('gatePasses/LEGACYA2').set({ weddingId: M, createdAt: at(1), redemptions: 4 });
+      await adb.doc('gatePasses/LEGACYB2').set({ weddingId: M, createdAt: at(2), redemptions: 1 });
+      await adb.doc('gatePasses/LEGACYC2').set({ weddingId: M, createdAt: at(3), redemptions: 0 });
+      const kinds = async () => (await Promise.all(['A', 'B', 'C'].map((x) => adb.doc(`gatePasses/LEGACY${x}2`).get()))).map((d) => `${d.get('kind')}:${d.get('usedBy') ?? ''}`).join();
+      await migratePassKinds(adb);
+      const first = await kinds();
+      await migratePassKinds(adb);
+      if (first !== 'card:,personal:olduser,personal:' || await kinds() !== first) throw new Error(`${first} / ${await kinds()}`);
+    });
+    for (const x of [rep, ...g]) await deleteApp(x.app);
   }
 
   for (const x of [priya, sunita, stranger, rohan, nehal]) await deleteApp(x.app);

@@ -49,7 +49,8 @@ export default function Join() {
       setCelebrationId(weddingId);
       router.replace('/home');
     } catch (x) {
-      setErr(/bad_pass/.test(String((x as Error)?.message)) ? t('join.badPass') : t('common.somethingWrong'));
+      const msg = String((x as Error)?.message);
+      setErr(/pass_used/.test(msg) ? t('join.passUsed') : /bad_pass/.test(msg) ? t('join.badPass') : t('common.somethingWrong'));
     } finally {
       setBusy(false);
     }

@@ -1,10 +1,11 @@
 /**
  * A Representative creates a Wedding from the command line (the website in admin/ does the same).
  * It signs in as the Representative and runs shared/wedding.mjs (createCelebration, then
- * issueGatePasses), and prints the Wedding id and its Pass codes.
+ * issueGatePasses), and prints the Wedding id, its card code and its personal codes.
  *
  *   node scripts/create-wedding.mjs --as rep@example.com --couple "Riya,Dev" --date 2026-12-03 [--to 2026-12-05] \
  *     --city Goa --functions "Haldi,Sangeet,Pheras" --admins "+919811111111,+919822222222" [--passes 10] [--private]
+ *   --passes is how many one-time personal codes to issue (0 for none); the card code always comes.
  *
  * Emulators by default. For a real project set GCLOUD_PROJECT, GOOGLE_APPLICATION_CREDENTIALS and FIREBASE_API_KEY.
  * Functions: any of FUNCTIONS in shared/wedding.mjs (none = one "Wedding day").
@@ -26,7 +27,7 @@ const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const form = { couple: list(v.couple ?? ''), city: v.city, from: v.date, to: v.to, private: v.private, functions: list(v.functions), admins: list(v.admins) };
 const passes = Number(v.passes);
 try { weddingRequest(form); } catch (e) { console.error(`Bad --${e.field ?? '?'}. ${USAGE}`); process.exit(2); }
-if (!v.as || !Number.isInteger(passes) || passes < 1) { console.error(USAGE); process.exit(2); }
+if (!v.as || !Number.isInteger(passes) || passes < 0) { console.error(USAGE); process.exit(2); }
 const apiKey = emulated ? 'demo-key' : process.env.FIREBASE_API_KEY;
 if (!apiKey) { console.error('Set FIREBASE_API_KEY for a real project.'); process.exit(2); }
 
@@ -41,9 +42,10 @@ await signInWithCustomToken(auth, await admin.auth.getAuth().createCustomToken(r
 const call = (name, data) => httpsCallable(fns, name)(data).then((r) => r.data);
 
 try {
-  const { id, codes } = await createWedding(call, form, passes);
+  const { id, cardCode, codes } = await createWedding(call, form, passes);
   console.log(`Wedding id: ${id}`);
-  console.log(`Pass codes (${codes.length}):`);
+  console.log(`Card code (table card, QR and invite): ${cardCode}`);
+  console.log(`Personal codes, one use each (${codes.length}):`);
   for (const c of codes) console.log(`  ${c}`);
   process.exit(0);
 } catch (e) {

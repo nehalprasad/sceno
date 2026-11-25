@@ -32,6 +32,7 @@ async function user(uid, phone, name) {
 async function main() {
   await db.recursiveDelete(db.collection('celebrations'));
   await db.recursiveDelete(db.collection('invitePreviews'));
+  await db.recursiveDelete(db.collection('gatePasses'));
 
   const people = [
     ['nehal', '+919876543210', 'Nehal Prasad', 'admin', 'Friend of the groom'],
@@ -52,6 +53,10 @@ async function main() {
   });
   for (const [uid, phone, name, role, relation] of people) {
     await c.collection('members').doc(uid).set({ uid, name, phone, role, relation, uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
+  }
+  // Gate passes: the card code for the table card, QR and invite, plus personal codes that work once.
+  for (const [code, kind] of [['AARAVCRD', 'card'], ['MEERAP22', 'personal'], ['MEERAP33', 'personal'], ['MEERAP44', 'personal']]) {
+    await db.doc(`gatePasses/${code}`).set({ weddingId: CID, kind, createdBy: 'nehal', createdAt: FieldValue.serverTimestamp(), redemptions: 0 });
   }
   await c.collection('invites').doc().set({ name: 'Anil Verma', phone: '+919866666666', invitedAt: at(10, 12), joined: false });
   await c.collection('invites').doc().set({ name: 'Farah Khan', phone: '+919877777777', invitedAt: at(11, 9), joined: false });

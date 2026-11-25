@@ -10,7 +10,7 @@ import 'flatpickr/dist/flatpickr.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
-import { issuePasses, listPasses, myWeddings, weddingPage, type Pass } from './data';
+import { changeCardCode, issuePasses, listPasses, myWeddings, weddingPage, type PersonalPass } from './data';
 import { adminRows, dateRange, dayTime, editForm, isRepresentative, STATUS_LABEL, weddingStatus } from './model';
 import { weddingAccountCard } from './weddingAccount';
 
@@ -125,7 +125,8 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
       <button class="btn ghost small" type="button" id="addAdmin">Add admin</button>
     </section>
     ${edit ? '' : `<section class="panel"><h2>Gate passes</h2>
-      <label for="passes">Pass codes to issue now</label><input id="passes" type="number" min="1" max="500" value="20" class="short">
+      <p class="note">The Wedding gets one card code for the table card, QR and invite. Personal codes each let one Guest in.</p>
+      <label for="passes">Personal codes to issue now</label><input id="passes" type="number" min="0" max="500" value="20" class="short">
     </section>`}
     <p class="err" role="alert" id="err"></p>
     <div class="actions"><a class="btn ghost" href="${edit ? `#/w/${esc(edit.id)}` : '#/'}">Cancel</a><button class="btn" type="submit">${edit ? 'Save' : 'Create Wedding'}</button></div>
@@ -185,7 +186,7 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
       return;
     }
     const passes = Number(v('passes'));
-    if (!Number.isInteger(passes) || passes < 1 || passes > 500) { err.textContent = 'Issue between 1 and 500 Pass codes.'; return; }
+    if (!Number.isInteger(passes) || passes < 0 || passes > 500) { err.textContent = 'Issue between 0 and 500 personal codes.'; return; }
     const btn = $<HTMLButtonElement>('#f button[type=submit]');
     btn.disabled = true; btn.textContent = 'Creating…'; err.textContent = '';
     try {
@@ -206,14 +207,15 @@ async function weddingView(id: string) {
   const { wedding: w, functions, members } = page;
   const st = weddingStatus(w.startsAt, w.endsAt);
   const admins = adminRows(members, w.representativeId);
-  const first = passes[0]?.code;
+  const card = passes.card;
+  const used = passes.personal.filter((p) => p.used).length;
   show(`<a class="back noprint" href="#/">All Weddings</a>
   <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><div class="head-actions"><span class="status s-${st}">${STATUS_LABEL[st]}</span><a class="btn ghost small" href="#/w/${esc(w.id)}/edit">Edit</a></div></div>
   <div class="cols noprint">
     <section class="panel" aria-labelledby="pc-h">
-      <div class="panel-head"><h2 id="pc-h">Pass codes</h2><span class="count">${passes.length}</span></div>
-      <p class="note">A Guest opens Sceno, taps <em>I have a Gate pass</em> and types one of these. Each code can be shared.</p>
-      <ul class="codes">${passes.map(passItem).join('')}</ul>
+      <div class="panel-head"><h2 id="pc-h">Personal codes</h2><span class="count">${used} of ${passes.personal.length} used</span></div>
+      <p class="note">Each one lets one Guest in, once. Send it to a single Guest or family; for everyone else there’s the card code.</p>
+      ${passes.personal.length ? `<ul class="pcodes">${passes.personal.map((p) => personalItem(p, w.joinCode)).join('')}</ul>` : '<p class="note">No personal codes yet.</p>'}
       <form id="more" class="inline"><label for="n">Issue more</label><input id="n" type="number" min="1" max="500" value="10" class="short"><button class="btn ghost small" type="submit">Issue</button></form>
       <p class="err" role="alert" id="perr"></p>
     </section>
@@ -229,20 +231,37 @@ async function weddingView(id: string) {
     </div>
   </div>
   <section class="panel card-panel" aria-labelledby="tc-h">
-    <div class="panel-head noprint"><h2 id="tc-h">Table card</h2><button class="btn small" type="button" id="print" ${first ? '' : 'disabled'}>Print card</button></div>
-    ${first ? `<div class="tent">
+    <div class="panel-head noprint"><div><h2 id="tc-h">Table card</h2>${card ? `<p class="meta" id="joined">Joined: ${card.joined}</p>` : ''}</div>
+      <div class="head-actions">${card ? '<button class="btn ghost small" type="button" id="change">Change card code</button><button class="btn small" type="button" id="print">Print card</button>' : ''}</div></div>
+    ${card ? `<div class="tent">
       <p class="tent-couple">${esc(w.title)}</p><p class="tent-meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)}</p>
-      <img class="qr" id="qr" alt="QR code that opens Sceno with Pass code ${esc(first)}" width="200" height="200">
+      <img class="qr" id="qr" alt="QR code that opens Sceno with card code ${esc(card.code)}" width="200" height="200">
       <p class="tent-line">Scan to see the plan and share photos</p>
-      <p class="tent-code">${esc(first)}</p>
+      <p class="tent-code" id="cardcode">${esc(card.code)}</p>
       <p class="tent-small">Or open Sceno and enter the Pass code</p>
     </div>
-    <p class="note noprint">The QR opens <code>${esc(joinLink(w.joinCode, first))}</code></p>` : '<p class="note">Issue a Pass code to make the card.</p>'}
+    <p class="note noprint">The card code works for any number of Guests. Use it on the table card, the QR and the WhatsApp invite. The QR opens <code>${esc(joinLink(w.joinCode, card.code))}</code></p>`
+    : '<p class="note">This Wedding has no card code yet. Run <code>node scripts/migrate-pass-kinds.mjs</code> to give it one.</p>'}
+    <p class="err noprint" role="alert" id="cerr"></p>
   </section>`);
-  if (first) {
-    $<HTMLImageElement>('#qr').src = await QRCode.toDataURL(joinLink(w.joinCode, first), { margin: 1, width: 400, color: { dark: '#2A1A14', light: '#FFFDF8' } });
+  if (card) {
+    $<HTMLImageElement>('#qr').src = await QRCode.toDataURL(joinLink(w.joinCode, card.code), { margin: 1, width: 400, color: { dark: '#2A1A14', light: '#FFFDF8' } });
     $('#print').onclick = () => print();
+    $('#change').onclick = async () => {
+      if (!confirm(`Change the card code? ${card.code} and its QR stop working straight away, so any printed table cards and invites already sent need the new code. Guests already in the Wedding stay in.`)) return;
+      const btn = $<HTMLButtonElement>('#change');
+      btn.disabled = true; btn.textContent = 'Changing…';
+      try { await changeCardCode(id); await weddingView(id); }
+      catch (e) { $('#cerr').textContent = errorText(e); btn.disabled = false; btn.textContent = 'Change card code'; }
+    };
   }
+  app.querySelectorAll<HTMLButtonElement>('button[data-copy]').forEach((b) => {
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Copy failed'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    };
+  });
   $('#more').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const n = Number($<HTMLInputElement>('#n').value);
@@ -253,7 +272,13 @@ async function weddingView(id: string) {
     catch (e) { $('#perr').textContent = errorText(e); btn.disabled = false; btn.textContent = 'Issue'; }
   });
 }
-const passItem = (p: Pass) => `<li><code>${esc(p.code.replace(/(.{4})/, '$1 '))}</code><span class="uses">${p.redemptions ? `${p.redemptions} in` : 'Unused'}</span></li>`;
+const personalItem = (p: PersonalPass, joinCode: string) => {
+  const link = joinLink(joinCode, p.code);
+  const who = p.used ? (p.usedByName ? `Used by ${esc(p.usedByName)}` : 'Used') : 'Unused';
+  return `<li class="${p.used ? 'is-used' : ''}"><code>${esc(p.code.replace(/(.{4})/, '$1 '))}</code>
+    <span class="state">${who}</span>
+    <span class="row-actions"><button class="btn link" type="button" data-copy="${esc(p.code)}" aria-label="Copy ${esc(p.code)}">Copy</button><a class="btn link" href="https://wa.me/?text=${encodeURIComponent(`Your personal Sceno Gate pass: ${link}`)}" target="_blank" rel="noopener" aria-label="Share ${esc(p.code)} on WhatsApp">Share</a></span></li>`;
+};
 
 // ---------- Routing ----------
 async function route() {

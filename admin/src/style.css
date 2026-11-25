@@ -107,10 +107,15 @@ input.flatpickr-input[readonly] { cursor: pointer; background: #fff; }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
-.codes { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 420px; overflow: auto; }
-.codes li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.codes code { font-size: 18px; font-weight: 600; letter-spacing: 0.08em; color: var(--ink); user-select: all; }
-.uses { font-size: 12px; color: var(--muted); }
+.pcodes { list-style: none; padding: 0; margin: 0 0 16px; max-height: 440px; overflow: auto; border-top: 1px solid var(--line); }
+.pcodes li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 16px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+.pcodes code { font-size: 17px; font-weight: 600; letter-spacing: 0.08em; color: var(--ink); user-select: all; }
+.pcodes .state { font-size: 13px; color: var(--ok); font-weight: 600; }
+.pcodes .is-used code { color: var(--muted); }
+.pcodes .is-used .state { color: var(--muted); font-weight: 500; }
+.row-actions { display: flex; gap: 6px; }
+.row-actions .btn.link { font-size: 13.5px; }
+@media (max-width: 420px) { .pcodes li { grid-template-columns: 1fr auto; } .pcodes .state { grid-column: 1; } .row-actions { grid-row: 1 / span 2; grid-column: 2; flex-direction: column; } }
 .inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .inline label { margin: 0; }
 .fns { list-style: none; margin: 0; padding: 0; }
@@ -132,6 +137,7 @@ input.flatpickr-input[readonly] { cursor: pointer; background: #fff; }
 .tent-line { font: 600 19px/1.3 var(--display); color: var(--ink); }
 .tent-code { font: 600 26px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.14em; margin-top: 10px !important; }
 .tent-small { font-size: 12px; color: var(--muted); margin-top: 4px !important; }
+.card-panel .panel-head .meta { margin: 2px 0 0; }
 .card-panel .note { text-align: center; max-width: none; word-break: break-all; }
 
 @media print {

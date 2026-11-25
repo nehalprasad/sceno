@@ -3,7 +3,7 @@
  *
  * Auth        sendOtp, verifyOtp           WhatsApp code via MSG91 (SMS fallback) -> Firebase custom token
  * Events      createCelebration, updateWedding, joinCelebration, publishStory, remindInvites
- * Gate pass   issueGatePasses, redeemGatePass (gatePass.ts)
+ * Gate pass   issueGatePasses, changeCardCode, listGatePasses, redeemGatePass (gatePass.ts)
  * Photos      onPhotoCreated, onPhotoUpdated (all counters), reportPhoto, purgePhotos, purgeDeleted (daily)
  * Account     deleteAccount
  * Public      onCelebrationWritten -> invitePreviews/{cid} (what the join screen shows before sign-in)
@@ -529,5 +529,5 @@ export { startWaLogin, checkWaLogin, devVerifyWaLogin, waWebhook } from './waLog
 export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';
 export { translateCelebration, translateSubEvent } from './translate';
 export { onPhotoApproved } from './access';
-export { issueGatePasses, listGatePasses, redeemGatePass } from './gatePass';
+export { changeCardCode, issueGatePasses, listGatePasses, redeemGatePass } from './gatePass';
 export { completeBio } from './bio';
