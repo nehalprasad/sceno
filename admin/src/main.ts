@@ -65,7 +65,7 @@ function refusedView() {
 async function listView() {
   loading();
   const ws = await myWeddings(user!.uid);
-  show(`<div class="page-head"><h1>Your Weddings</h1><a class="btn" href="#/new">New Wedding</a></div>
+  show(`<div class="page-head"><h1>Your Weddings</h1>${ws.length ? '<a class="btn" href="#/new">New Wedding</a>' : ''}</div>
     ${ws.length ? `<ul class="list">${ws.map((w) => {
       const st = weddingStatus(w.startsAt, w.endsAt);
       return `<li><a href="#/w/${esc(w.id)}">
