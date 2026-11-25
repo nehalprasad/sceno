@@ -61,9 +61,10 @@ export default function Join() {
           <Txt color={colors.muted}>{t('join.passPitch')}</Txt>
           <View style={{ gap: 6 }}>
             <Txt nativeID="passLabel" font="bodySemi" size={14}>{t('join.passCode')}</Txt>
+            <Txt size={13} color={colors.muted}>{t('join.passCodePh')}</Txt>
             <TextInput
               accessibilityLabelledBy="passLabel" value={pass} onChangeText={(s) => { setPass(clean(s)); setErr(''); }}
-              placeholder={t('join.passCodePh')} placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false}
+              placeholder="ABCD1234" placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false}
               autoComplete="off" maxLength={PASS_LENGTH} returnKeyType="go" onSubmitEditing={enter}
               style={[styles.input, err ? { borderColor: colors.danger, borderWidth: 1.5 } : null]}
             />
