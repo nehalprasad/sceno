@@ -1,0 +1,11 @@
+# Wedding v2: confirmed-only tickets
+
+These tickets build only what Alankar's *Sceno Wedding v2* plan (2026-11-25) has already **confirmed**. Anything still waiting on a decision (03 backend and photo storage, 04 finding the Wedding, 05 Gate pass rules, 06 roles, 07 Bio contents, 08 what stays, 09 web onboarding) is left out or kept behind a seam that's easy to change.
+
+Run one ticket per session, in order. Take no screenshots unless the user asks.
+
+| # | Ticket |
+|---|---|
+| 01 | [Glossary and weddings-only](01-glossary-weddings-only.md) |
+| 02 | [Gate pass: anonymous sign-in with a Pass code](02-gate-pass.md) |
+| 03 | [Downloads locked until Bio](03-bio-download-lock.md) |
