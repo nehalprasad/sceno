@@ -11,3 +11,4 @@ Run one ticket per session, in order. Take no screenshots unless the user asks.
 | 03 | [Downloads locked until Bio](03-bio-download-lock.md) |
 | 04 | [No Wedding creation in the app](04-no-in-app-creation.md) |
 | 05 | [Representative website (working)](05-representative-web.md) |
+| 06 | [Two pages: Home and Profile](06-two-pages.md) |
