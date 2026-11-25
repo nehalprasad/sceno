@@ -7,7 +7,7 @@ import { Button, Icon, Txt } from '@/components/ui';
 import { Page, TopBar } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { colors, fonts, fontsFor, radius } from '@/theme';
-import { inviteCode } from '@/lib/invite';
+import { gatePassRoute, parseGatePass } from '@/lib/gatePass';
 
 export default function Scan() {
   const { t, lang } = useLang();
@@ -17,10 +17,10 @@ export default function Scan() {
   const handled = useRef(false);
 
   function open(raw: string) {
-    const code = inviteCode(raw);
-    if (!code) return setErr(t('welcome.badCode'));
+    const route = gatePassRoute(parseGatePass(raw));
+    if (!route) return setErr(t('welcome.badCode'));
     handled.current = true;
-    router.replace({ pathname: '/join/[code]', params: { code } });
+    router.replace(route);
   }
 
   return (
@@ -38,7 +38,9 @@ export default function Scan() {
               <View style={styles.camEmpty}>
                 <Icon name="qr" size={36} color={colors.maroon} />
                 <Txt size={15} color={colors.inkSoft} style={{ textAlign: 'center' }}>{t('welcome.cameraWhy')}</Txt>
-                <Button label={t('welcome.allowCamera')} icon="camera" height={44} size={14} onPress={requestPerm} />
+                {perm?.status === 'denied'
+                  ? <Txt size={14} color={colors.danger} style={{ textAlign: 'center' }}>{t('join.cameraDenied')}</Txt>
+                  : <Button label={t('welcome.allowCamera')} icon="camera" height={44} size={14} onPress={requestPerm} />}
               </View>
             )}
             {perm?.granted ? <View style={styles.frame} pointerEvents="none" /> : null}
@@ -48,11 +50,11 @@ export default function Scan() {
           <View style={{ gap: 6 }}>
             <Txt font="bodySemi" size={14}>{t('welcome.pasteLabel')}</Txt>
             <View style={styles.pasteRow}>
-              <TextInput value={text} onChangeText={(v) => { setText(v); setErr(''); }} placeholder="sceno.app/aarav-meera" placeholderTextColor={colors.muted}
+              <TextInput value={text} onChangeText={(v) => { setText(v); setErr(''); }} placeholder="ABCD1234" placeholderTextColor={colors.muted}
                 autoCapitalize="none" autoCorrect={false} returnKeyType="go" onSubmitEditing={() => open(text)} accessibilityLabel={t('welcome.pasteLabel')}
                 style={[styles.input, { fontFamily: fontsFor(lang).body }, !!err && { borderColor: colors.danger }]} />
               <Button label={t('welcome.paste')} icon="copy" variant="soft" height={52} size={14}
-                onPress={async () => { const v = await Clipboard.getStringAsync(); setText(v); if (inviteCode(v)) open(v); }} />
+                onPress={async () => { const v = await Clipboard.getStringAsync(); setText(v); if (gatePassRoute(parseGatePass(v))) open(v); }} />
             </View>
             {err ? <Txt size={13} color={colors.danger}>{err}</Txt> : null}
           </View>

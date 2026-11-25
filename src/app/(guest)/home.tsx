@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, LangToggle, PhotoTile, RoundButton, Txt, useAsync } from '@/components/ui';
+import { Button, Icon, PhotoTile, RoundButton, Txt, useAsync } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { addToCalendar, openDirections, useInCalendar } from '@/lib/actions';
 import { partStatus, dateRange, dayMonth, relativeStart, timeRange, weekday } from '@/lib/dates';
@@ -121,21 +121,20 @@ export default function Home() {
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <LangToggle />
             <RoundButton icon="share" label={t('invite.shareEvent')} onPress={() => setSharing(true)} />
             <RoundButton label={t('home.notifications', { count: UNREAD })} onPress={() => router.push('/notifications')}>
               <Icon name="bell" />
               {UNREAD ? <View style={styles.badge}><Txt font="bodyBold" size={11} color={colors.ivory} style={{ lineHeight: 14 }}>{UNREAD}</Txt></View> : null}
             </RoundButton>
+            <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel={t('home.profile')} hitSlop={6}
+              style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.8 }]}>
+              {user?.avatar ? <Image source={{ uri: user.avatar }} style={StyleSheet.absoluteFill} contentFit="cover" /> :
+                (user?.name?.trim() ? <Txt font="bodySemi" size={14} color={colors.ivory}>{initials(user.name)}</Txt> : <Icon name="user" size={18} color={colors.ivory} />)}
+            </Pressable>
           </View>
         </View>
         <View style={styles.titleRow}>
           <Txt font="display" size={28} color={colors.maroon} numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{c ? l(c.title) : ' '}</Txt>
-          <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel={t('home.profile')} hitSlop={6}
-            style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.8 }]}>
-            {user?.avatar ? <Image source={{ uri: user.avatar }} style={StyleSheet.absoluteFill} contentFit="cover" /> :
-              <Txt font="bodySemi" size={14} color={colors.ivory}>{user ? initials(user.name) : ''}</Txt>}
-          </Pressable>
         </View>
       </View>
 
@@ -170,7 +169,7 @@ const styles = StyleSheet.create({
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   badge: { position: 'absolute', top: 1, right: 1, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   adminPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.maroon },
-  avatar: { width: 44, height: 44, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
   section: { paddingHorizontal: 20, gap: 10 },
   plan: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: radius.hero, padding: 18, gap: 6 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
