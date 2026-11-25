@@ -42,7 +42,7 @@ export default function Profile() {
 
   return (
     <Page>
-      <TopBar left={<View />} right={
+      <TopBar right={
         <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" style={({ pressed }) => [styles.chip, pressed && { opacity: 0.8 }]}>
           <Txt font="bodySemi" size={13}>{t('profile.settings')}</Txt>
         </Pressable>} />
@@ -76,7 +76,6 @@ export default function Profile() {
         <View style={{ gap: 8 }}>
           <View style={styles.rowHead}>
             <Txt font="display" size={22}>{t('profile.myUploads')}</Txt>
-            <Pressable onPress={() => router.push('/album')} accessibilityRole="link"><Txt font="bodySemi" size={14} color={colors.maroon}>{t('profile.seeAll')}</Txt></Pressable>
           </View>
           {mine?.length ? (
             <View style={styles.grid}>
@@ -98,8 +97,7 @@ export default function Profile() {
           <Row label={t('profile.language')} value={langName(lang)} onPress={() => setLangOpen(true)} />
           <LangSheet visible={langOpen} onClose={() => setLangOpen(false)} />
           <Row label={t('profile.waUpdates')} sub={t('profile.waSub')} toggle={!!prefs?.waUpdates} onToggle={(v) => set('waUpdates', v)} />
-          <Row label={t('profile.findMe')} sub={t('profile.findMeSub')} toggle={!!prefs?.findMe} onToggle={(v) => set('findMe', v)} />
-          <Row label={t('profile.myEvents')} value={String(evs?.length ?? '')} onPress={() => router.push('/my-events')} last />
+          <Row label={t('profile.findMe')} sub={t('profile.findMeSub')} toggle={!!prefs?.findMe} onToggle={(v) => set('findMe', v)} last />
         </Group>
 
         <Button label={t('profile.signOut')} variant="outline" height={50} size={15} onPress={signOut} />

@@ -38,7 +38,6 @@ const hi: Strings = {
     range: '{{from}} से {{to}}',
     onwards: '{{time}} से',
   },
-  tabs: { home: 'होम', itinerary: 'कार्यक्रम', upload: 'अपलोड', album: 'एल्बम', profile: 'बायो' },
   join: {
     passCode: 'पास कोड', passCodePh: '8 अक्षर और अंक', enter: 'अंदर आएँ',
     passPitch: 'कार्यक्रम देखने और अपनी फ़ोटो जोड़ने के लिए अपने गेट पास का पास कोड डालें।',
@@ -48,7 +47,8 @@ const hi: Strings = {
     language: 'भाषा',
     pitch: 'कार्यक्रम देखें, अपनी फ़ोटो जोड़ें, और सबकी फ़ोटो देखें, उन फ़ंक्शन की भी जिनमें आप नहीं आ पाए।',
     name: 'आपका नाम',
-    namePlaceholder: 'जिस नाम से परिवार आपको जानता है',
+    namePlaceholder: 'प्रिया शर्मा',
+    nameHint: 'जिस नाम से परिवार आपको जानता है',
     phone: 'फ़ोन नंबर',
     phonePh: '10 अंकों का मोबाइल नंबर',
     send: 'व्हाट्सऐप पर कोड भेजें',
@@ -95,7 +95,6 @@ const hi: Strings = {
     cancel: 'रद्द करें',
   },
   home: {
-    switchEvent: 'शादी बदलें',
     notifications: 'सूचनाएँ, {{count}} नई',
     profile: 'बायो',
     upNext: 'आगे',

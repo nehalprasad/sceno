@@ -11,6 +11,7 @@
   "exclude": [
     "functions",
     "admin",
+    "src/**/*.test.ts",
     "node_modules"
   ]
 }

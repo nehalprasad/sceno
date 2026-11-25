@@ -35,7 +35,7 @@ export default function Upload() {
       const first = q.firstSubEventId;
       clearDone();
       show(t('upload.done'));
-      if (first) router.push({ pathname: '/event/[id]', params: { id: first } });
+      if (first) (router.canGoBack() ? router.back() : router.replace('/home')); // back to Home, where each Function shows its new photos
     }
   }, [active, q.doneThisRun, q.firstSubEventId, show, t]);
 
@@ -148,7 +148,7 @@ export default function Upload() {
         </>
       ) : (
         <>
-          <TopBar left={<View />} />
+          <TopBar />
           <View style={{ flex: 1, justifyContent: 'center', gap: 16, paddingBottom: 80 }}>
             <View style={styles.badge}><Icon name="camera" size={28} color={colors.maroon} /></View>
             <Txt font="display" size={34} accessibilityRole="header">{t('upload.pickTitle')}</Txt>

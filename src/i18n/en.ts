@@ -35,7 +35,6 @@ const en = {
     range: '{{from}} to {{to}}',
     onwards: '{{time}} onwards',
   },
-  tabs: { home: 'Home', itinerary: 'Itinerary', upload: 'Upload', album: 'Album', profile: 'Bio' },
   join: {
     passCode: 'Pass code', passCodePh: '8 letters and numbers', enter: 'Enter',
     passPitch: 'Enter the Pass code from your Gate pass to see the plan and add your photos.',
@@ -45,7 +44,8 @@ const en = {
     language: 'Language',
     pitch: "See the itinerary, add your photos, and see everyone else's, even from functions you missed.",
     name: 'Your name',
-    namePlaceholder: 'As your family knows you',
+    namePlaceholder: 'Priya Sharma',
+    nameHint: 'As your family knows you',
     phone: 'Phone number',
     phonePh: '10-digit mobile number',
     send: 'Send code on WhatsApp',
@@ -92,7 +92,6 @@ const en = {
     cancel: 'Cancel',
   },
   home: {
-    switchEvent: 'Switch wedding',
     notifications: 'Notifications, {{count}} unread',
     profile: 'Bio',
     upNext: 'Up next',

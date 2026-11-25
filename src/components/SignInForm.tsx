@@ -62,6 +62,7 @@ export function SignInForm({ hero, pitch, after }: { hero: ReactNode; pitch: str
           <Txt size={15} color={colors.inkSoft}>{pitch}</Txt>
           <View style={styles.label}>
             <Txt font="bodySemi" size={14} nativeID="nameLabel">{t('join.name')}</Txt>
+            <Txt size={13} color={colors.muted}>{t('join.nameHint')}</Txt>
             <TextInput accessibilityLabelledBy="nameLabel" value={name} onChangeText={setName} placeholder={t('join.namePlaceholder')}
               placeholderTextColor={colors.muted} autoComplete="name" textContentType="name" returnKeyType="next" submitBehavior="submit"
               onSubmitEditing={() => phoneRef.current?.focus()} style={field(err.name)} />
