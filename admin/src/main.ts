@@ -81,7 +81,7 @@ async function listView() {
 // ---------- New Wedding ----------
 function fnRow(name: string, i: number) {
   return `<div class="fn" data-fn="${esc(name)}">
-    <label class="check"><input type="checkbox" id="fn${i}"> ${esc(name)}<span class="hi"> · ${esc(FUNCTIONS_HI[name] ?? '')}</span></label>
+    <label class="check"><input type="checkbox" id="fn${i}"> <span>${esc(name)}<span class="hi"> · ${esc(FUNCTIONS_HI[name] ?? '')}</span></span></label>
     <div class="fn-fields" hidden>
       <div><label for="fnat${i}">Date and time</label><input id="fnat${i}" data-when placeholder="Pick a date and time"></div>
       <div><label for="fnv${i}">Venue</label><input id="fnv${i}" placeholder="Leave empty to use the city"></div>

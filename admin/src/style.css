@@ -54,7 +54,9 @@ input[type=checkbox] { accent-color: var(--maroon); width: 18px; height: 18px; m
 .fn .check { font-size: 14.5px; }
 .fn .hi { color: var(--muted); font-weight: 400; }
 .fn:has(input[type=checkbox]:checked) { grid-column: 1 / -1; border-color: var(--maroon); background: #FFF9F4; }
-.fn-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; padding-left: 28px; }
+.fn-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0 14px; padding-left: 28px; }
+.fn-fields[hidden] { display: none; }
+.fn-fields > div { min-width: 0; }
 .fn-fields label { margin-top: 10px; }
 .fn-grid + .check { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .grid2 > div > label:first-child, .grid3 > div > label:first-child { margin-top: 0; }
