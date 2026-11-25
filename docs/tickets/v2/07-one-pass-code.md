@@ -1,5 +1,7 @@
 # 07 · One Pass code per Wedding
 
+> **NOT DOING (2026-11-25):** the user stopped this. Pass codes stay as they are until Alankar's decision 05.
+
 **Goal:** every Guest of a Wedding uses the same Pass code: one code, one QR, on every table card and invite.
 
 **Decided by the user (2026-11-25),** ahead of Alankar's decision 05. Keep it behind the existing issuance seam (`issueGatePasses` in `functions/src/gatePass.ts`) so decision 05 can change it back.
