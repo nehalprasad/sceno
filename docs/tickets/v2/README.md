@@ -9,3 +9,4 @@ Run one ticket per session, in order. Take no screenshots unless the user asks.
 | 01 | [Glossary and weddings-only](01-glossary-weddings-only.md) |
 | 02 | [Gate pass: anonymous sign-in with a Pass code](02-gate-pass.md) |
 | 03 | [Downloads locked until Bio](03-bio-download-lock.md) |
+| 04 | [No Wedding creation in the app](04-no-in-app-creation.md) |
