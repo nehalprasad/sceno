@@ -6,7 +6,7 @@ import '@fontsource/cormorant-garamond/700.css';
 import './style.css';
 import QRCode from 'qrcode';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
-import { createWedding, FUNCTIONS, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
+import { createWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
 import { issuePasses, listPasses, myWeddings, weddingPage, type Pass } from './data';
 import { adminRows, dateRange, dayTime, isRepresentative, STATUS_LABEL, weddingStatus } from './model';
@@ -79,7 +79,7 @@ async function listView() {
 // ---------- New Wedding ----------
 function fnRow(name: string, i: number) {
   return `<div class="fn" data-fn="${esc(name)}">
-    <label class="check"><input type="checkbox" id="fn${i}"> ${esc(name)}</label>
+    <label class="check"><input type="checkbox" id="fn${i}"> ${esc(name)}<span class="hi"> · ${esc(FUNCTIONS_HI[name] ?? '')}</span></label>
     <div class="fn-fields" hidden>
       <div><label for="fnat${i}">Date and time</label><input id="fnat${i}" type="datetime-local"></div>
       <div><label for="fnv${i}">Venue</label><input id="fnv${i}" placeholder="Leave empty to use the city"></div>

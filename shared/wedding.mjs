@@ -6,6 +6,8 @@
 
 /** The functions createCelebration knows (its WEDDING list in functions/src/index.ts). */
 export const FUNCTIONS = ['Roka', 'Sagai', 'Tilak', 'Ganesh Puja', 'Mata ki Chowki', 'Chooda', 'Haldi', 'Mehendi', 'Sangeet', 'Cocktail', 'Baraat', 'Jaimala', 'Pheras', 'Vidaai', 'Reception', 'Grih Pravesh'];
+/** Hindi names for FUNCTIONS (the app's src/i18n/hi.ts parts uses the same). */
+export const FUNCTIONS_HI = {'Roka': 'रोका', 'Sagai': 'सगाई', 'Tilak': 'तिलक', 'Ganesh Puja': 'गणेश पूजा', 'Mata ki Chowki': 'माता की चौकी', 'Chooda': 'चूड़ा', 'Haldi': 'हल्दी', 'Mehendi': 'मेहंदी', 'Sangeet': 'संगीत', 'Cocktail': 'कॉकटेल', 'Baraat': 'बारात', 'Jaimala': 'जयमाला', 'Pheras': 'फेरे', 'Vidaai': 'विदाई', 'Reception': 'रिसेप्शन', 'Grih Pravesh': 'गृह प्रवेश'};
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;

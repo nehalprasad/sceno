@@ -118,3 +118,5 @@ input[type=checkbox] { accent-color: var(--maroon); width: 18px; height: 18px; m
   .card-panel { border: 0; padding: 0; background: none; }
   .tent { margin: 20mm auto 0; break-inside: avoid; }
 }
+
+.check .hi { color: var(--muted, #6B5A50); font-weight: 400; }

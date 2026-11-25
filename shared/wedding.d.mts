@@ -1,4 +1,5 @@
 export declare const FUNCTIONS: readonly string[];
+export declare const FUNCTIONS_HI: Readonly<Record<string, string>>;
 export declare class WeddingFormError extends Error { field: string; }
 export interface WeddingFunctionInput { name: string; at?: string; venue?: string }
 export interface WeddingForm {
