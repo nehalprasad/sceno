@@ -12,3 +12,4 @@ Run one ticket per session, in order. Take no screenshots unless the user asks.
 | 04 | [No Wedding creation in the app](04-no-in-app-creation.md) |
 | 05 | [Representative website (working)](05-representative-web.md) |
 | 06 | [Two pages: Home and Profile](06-two-pages.md) |
+| 07 | [One Pass code per Wedding](07-one-pass-code.md) |
