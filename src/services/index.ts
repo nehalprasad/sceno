@@ -14,7 +14,7 @@ export { firebaseEnabled, MOCK_NOW };
 type Api = typeof mockImpl;
 const api: Api = firebaseEnabled ? (fbImpl as unknown as Api) : mockImpl;
 
-export const { auth, events, photoService, uploads, people, inbox, moderation, admin, settings } = api;
+export const { auth, events, photoService, uploads, people, inbox, moderation, admin, settings, bio } = api;
 
 /**
  * "Now" for live/next logic. Mocks freeze time on 13 Dec 2026 11:00 so Haldi is live;

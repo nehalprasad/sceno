@@ -11,3 +11,5 @@
 - English and Hindi copy uses "Bio", per `GLOSSARY.md`.
 
 **Done when:** a rules or backend test shows a Guest without a Bio can't read an original, while a Guest with a Bio and an admin can, and `tsc` passes. No screenshots.
+
+**Left for decision 03 (found while building):** the app stores and shares `getDownloadURL` token URLs (`url`, `thumbUrl`, `mediumUrl`), and token URLs skip `storage.rules`. So the rule locks SDK reads only; a Guest without a Bio who reads a photo doc can still fetch its token URL. Closing that means serving originals through the SDK, a signed-URL callable, or Drive, which is decision 03's call. Uploaders can always read their own originals, so uploading still works.

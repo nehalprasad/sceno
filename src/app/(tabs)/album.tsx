@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Button, PhotoTile, Txt, useAsync } from '@/components/ui';
 import { Page, Toast, TopBar, useToast } from '@/components/kit';
 import { DownloadSheet } from '@/components/DownloadSheet';
+import { useBioGate } from '@/components/BioSheet';
 import { downloadable } from '@/lib/downloadAll';
 import { zipAndShare } from '@/lib/zipPart';
 import { useLang } from '@/i18n';
@@ -14,7 +15,7 @@ import { colors, radius } from '@/theme';
 
 
 /** One part on the timeline: dot, name with date and count, a strip of four photos, and "ZIP" to save that part as one file. */
-function Chapter({ s, missed, myId, toast }: { s: SubEvent; missed: boolean; myId?: string; toast: (m: string) => void }) {
+function Chapter({ s, missed, myId, toast, withBio }: { s: SubEvent; missed: boolean; myId?: string; toast: (m: string) => void; withBio: (go: () => void) => void }) {
   const { t, pn } = useLang();
   const { width } = useWindowDimensions();
   const { data } = useAsync(() => photoService.forSubEvent(s.id), [s.id]);
@@ -42,7 +43,7 @@ function Chapter({ s, missed, myId, toast }: { s: SubEvent; missed: boolean; myI
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Txt size={13} color={colors.muted}>{dayMonth(t, new Date(s.startsAt), true)} · {s.photoCount}</Txt>
-          <Pressable onPress={zip} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('story.zipLabel', { name: s.name })}>
+          <Pressable onPress={() => (prog ? zip() : withBio(zip))} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('story.zipLabel', { name: s.name })}>
             <Txt font="bodySemi" size={13} color={colors.maroon}>{prog ? t('story.zipping', { done: prog.done, total: prog.total || '…' }) : t('story.zip')}</Txt>
           </Pressable>
         </View>
@@ -65,6 +66,7 @@ export default function Story() {
   const { data: mine } = useAsync(() => uploads.mine(celebrationId, user?.id ?? ''), [celebrationId, user?.id]);
   const [toast, show] = useToast();
   const [dl, setDl] = useState(false);
+  const { withBio, sheet: bioSheet } = useBioGate(celebrationId);
   const { data: c, reload: reloadC } = useAsync(() => events.get(celebrationId), [celebrationId]);
   const { data: subs, reload: reloadSubs } = useAsync(() => events.subEvents(celebrationId), [celebrationId]);
   // Refresh when coming back from an edit screen, so a changed venue or time shows at once.
@@ -80,7 +82,7 @@ export default function Story() {
         <Txt size={14} color={colors.inkSoft}>{t('story.meta', { photos: total.toLocaleString('en-IN'), guests: c?.guestCount ?? 0, events: subs?.length ?? 0 })}</Txt>
         {c && !c.published ? <Txt size={14} color={colors.muted}>{t('story.notPublished')}</Txt> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Button label={t('story.downloadAll')} height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => setDl(true)} disabled={!shown.length} />
+          <Button label={t('story.downloadAll')} height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => withBio(() => setDl(true))} disabled={!shown.length} />
           <Button label={t('story.photosOfMe')} variant="quiet" height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => router.push('/photos-of-me')} />
         </View>
       </View>
@@ -88,11 +90,12 @@ export default function Story() {
         <View style={styles.timeline}>
           <View style={styles.rail} />
           {shown.map((s) => (
-            <Chapter key={s.id} s={s} myId={user?.id} toast={show} missed={!!mine && !mine.some((p) => p.subEventId === s.id)} />
+            <Chapter key={s.id} s={s} myId={user?.id} toast={show} withBio={withBio} missed={!!mine && !mine.some((p) => p.subEventId === s.id)} />
           ))}
         </View>
       </ScrollView>
       <Toast text={toast} />
+      {bioSheet}
       <DownloadSheet visible={dl} onClose={() => setDl(false)} cid={celebrationId} eventName={c ? c.title.en : ''} subs={shown} myId={user?.id} />
     </Page>
   );

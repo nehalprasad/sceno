@@ -7,6 +7,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Center, LangToggle, Txt, useAsync } from '@/components/ui';
 import { Toast, useToast } from '@/components/kit';
+import { useBioGate } from '@/components/BioSheet';
 import { useLang } from '@/i18n';
 import { dayMonth, hhmm } from '@/lib/dates';
 import { useSession } from '@/lib/session';
@@ -29,6 +30,7 @@ export default function PhotoViewer() {
   const { data: c } = useAsync(() => events.get(celebrationId), [celebrationId]);
   const start = useMemo(() => Math.max(0, (list ?? []).findIndex((p) => p.id === id)), [list, id]);
   const [index, setIndex] = useState<number | null>(null);
+  const { withBio, sheet: bioSheet } = useBioGate(celebrationId);
 
   if (!first || !list?.length || !sub) return <Center><Txt color={colors.muted}>…</Txt></Center>;
   const i = Math.min(index ?? start, list.length - 1);
@@ -75,9 +77,9 @@ export default function PhotoViewer() {
         <Txt size={14} color="rgba(251,246,238,0.8)">{t('photo.meta', { date: dayMonth(t, new Date(p.takenAt)), time: hhmm(new Date(p.takenAt)), name: p.uploadedBy.name })}</Txt>
       </View>
       <View style={styles.actions}>
-        <DarkBtn label={t('photo.download')} onPress={download} style={{ flex: 1 }} />
+        <DarkBtn label={t('photo.download')} onPress={() => withBio(download)} style={{ flex: 1 }} />
         <DarkBtn label={t('photo.shareWa')} fill={colors.marigold} fg={colors.ink} style={{ flex: 1.6 }}
-          onPress={() => Share.share({ url: p.uri, message: `${pn(sub.name)} · ${p.uploadedBy.name}` })} />
+          onPress={() => withBio(() => Share.share({ url: p.uri, message: `${pn(sub.name)} · ${p.uploadedBy.name}` }))} />
         <DarkBtn label={t('photo.report')} style={{ flex: 1 }} onPress={async () => { await moderation.report(celebrationId, p.id); show(t('photo.reported')); }} />
       </View>
       {isAdmin ? (
@@ -91,6 +93,7 @@ export default function PhotoViewer() {
         </View>
       ) : null}
       <Toast text={toast} />
+      {bioSheet}
     </View>
   );
 }

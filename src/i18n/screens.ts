@@ -25,6 +25,10 @@ export const screensEn = {
     notSet: 'Not set', clear: 'Clear', errName: 'Give this function a name, like Haldi or Sangeet.', errTime: 'Pick the day.',
     delete: 'Delete this function', cantDelete: "Can't delete yet", cantDeleteSub: 'It has {{count}} photos. Move or delete them first.',
   },
+  bio: {
+    title: 'Your Bio', sub: 'Fill in your Bio to download photos. You can upload without one.',
+    name: 'Your name', namePh: 'As family knows you', save: 'Save and continue', errName: 'Write your name.',
+  },
   photo: {
     close: 'Close', counter: '{{n}} of {{total}}', swipe: 'Swipe for next or previous',
     meta: '{{date}} · {{time}} · by {{name}}', download: 'Download', shareWa: 'Share on WhatsApp', report: 'Report',
@@ -159,6 +163,10 @@ export const screensHi: typeof screensEn = {
     note: 'मेहमानों के लिए नोट', notePh: 'कुछ भी जो मेहमानों को पता होना चाहिए', colour: 'रंग', privateSub: 'सिर्फ़ परिवार इसे और इसकी फ़ोटो देखेगा',
     notSet: 'तय नहीं', clear: 'हटाएँ', errName: 'इस फ़ंक्शन का नाम लिखें, जैसे Haldi या Sangeet।', errTime: 'दिन चुनें।',
     delete: 'यह फ़ंक्शन हटाएँ', cantDelete: 'अभी नहीं हटा सकते', cantDeleteSub: 'इसमें {{count}} फ़ोटो हैं। पहले उन्हें हटाएँ या दूसरी जगह डालें।',
+  },
+  bio: {
+    title: 'आपका Bio', sub: 'फ़ोटो डाउनलोड करने के लिए अपना Bio भरें। अपलोड बिना Bio के भी कर सकते हैं।',
+    name: 'आपका नाम', namePh: 'जिस नाम से परिवार जानता है', save: 'सेव करें और आगे बढ़ें', errName: 'अपना नाम लिखें।',
   },
   photo: {
     close: 'बंद करें', counter: '{{total}} में से {{n}}', swipe: 'अगली या पिछली फ़ोटो के लिए स्वाइप करें',

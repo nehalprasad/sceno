@@ -66,6 +66,12 @@ export const events = {
   async subEvent(id: string): Promise<SubEvent | undefined> { await wait(100); return subEvents.find((s) => s.id === id); },
 };
 
+const bios = new Set<string>();
+export const bio = {
+  async canDownload(cid: string): Promise<boolean> { return bios.has(cid); },
+  async complete(cid: string, name: string): Promise<void> { if (!name.trim()) throw new Error('bio_name'); bios.add(cid); },
+};
+
 export const photoService = {
   async forSubEvent(subEventId: string): Promise<Photo[]> {
     await wait(200);

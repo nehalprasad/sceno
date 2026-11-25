@@ -104,9 +104,10 @@ async function main() {
     await new Promise((res) => setTimeout(res, 500));
   }
   const before = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
+  let rohanOriginal = '';
   await expectOk('uploads a photo to Storage + Firestore, counters update', async () => {
     const pref = doc(collection(rohan.db, `celebrations/${CID}/photos`));
-    const path = `celebrations/${CID}/rohan/${pref.id}.jpg`;
+    const path = rohanOriginal = `celebrations/${CID}/rohan/${pref.id}.jpg`;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]); // tiny JPEG markers
     await uploadBytes(ref(rohan.st, path), bytes, { contentType: 'image/jpeg' });
     const url = await getDownloadURL(ref(rohan.st, path));
@@ -294,6 +295,23 @@ async function main() {
       await uploadBytes(ref(anon.st, path), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType: 'image/jpeg' });
       await setDoc(pref, { subEventId: 'haldi', url: await getDownloadURL(ref(anon.st, path)), storagePath: path, width: 1, height: 1, takenAt: Timestamp.now(), uploaderId: user.uid, uploaderName: '', tags: [], state: 'pending', private: false, createdAt: serverTimestamp() });
     });
+
+    console.log('\nBio download lock');
+    const original = () => ref(anon.st, rohanOriginal);
+    await expectDenied('a Guest without a Bio cannot read someone else\'s original', () => getDownloadURL(original()));
+    await expectDenied('a Guest cannot write their own Bio directly', () => updateDoc(doc(anon.db, `celebrations/${CID}/members/${user.uid}`), { bio: { name: 'Asha' } }));
+    await expectOk('completeBio refuses an empty name', async () => {
+      const e = await anon.call('completeBio', { weddingId: CID, name: '  ' }).then(() => null, (x) => x);
+      if (!String(e?.message).startsWith('bio_name')) throw new Error(String(e?.message ?? 'allowed'));
+    });
+    await expectOk('completeBio saves the Guest\'s Bio', async () => {
+      await anon.call('completeBio', { weddingId: CID, name: ' Asha Rao ' });
+      const m = await adb.doc(`celebrations/${CID}/members/${user.uid}`).get();
+      if (m.get('bio')?.name !== 'Asha Rao' || m.get('name') !== 'Asha Rao') throw new Error(JSON.stringify(m.data()));
+    });
+    await expectOk('a Guest with a Bio reads someone else\'s original', () => getDownloadURL(original()));
+    await expectOk('an admin without a Bio reads an original', () => getDownloadURL(ref(rep.st, rohanOriginal)));
+    await expectDenied('a stranger cannot call completeBio for a Wedding', () => stranger.call('completeBio', { weddingId: CID, name: 'X' }));
     await expectDenied('a client cannot write a Gate pass', () => setDoc(doc(anon.db, 'gatePasses/HACKHACK'), { weddingId: CID }));
     for (const x of [rep, anon]) await deleteApp(x.app);
   }

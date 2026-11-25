@@ -388,3 +388,4 @@ export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';
 export { translateCelebration, translateSubEvent } from './translate';
 export { onPhotoApproved } from './access';
 export { issueGatePasses, redeemGatePass } from './gatePass';
+export { completeBio } from './bio';

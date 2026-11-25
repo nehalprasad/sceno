@@ -211,6 +211,18 @@ function toPhoto(cid: string, id: string, d: Record<string, any>): Photo {
     thumb: d.thumbUrl ?? undefined, medium: d.mediumUrl ?? undefined,
   };
 }
+/** Bio (GLOSSARY.md): downloads need one. Mirrors canDownload in storage.rules. */
+export const bio = {
+  async canDownload(cid: string): Promise<boolean> {
+    const id = uid(); if (!id) return false;
+    const m = (await getDoc(doc(fb().db, 'celebrations', cid, 'members', id))).data();
+    return !!m && (m.role === 'admin' || m.role === 'coadmin' || m.bio != null);
+  },
+  async complete(cid: string, name: string): Promise<void> {
+    await call<{ weddingId: string; name: string }, unknown>('completeBio')({ weddingId: cid, name });
+  },
+};
+
 export const photoService = {
   async forSubEvent(subEventId: string): Promise<Photo[]> {
     const cid = cidOf(subEventId); if (!cid) return [];
