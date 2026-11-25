@@ -10,6 +10,7 @@
   },
   "exclude": [
     "functions",
+    "admin",
     "node_modules"
   ]
 }

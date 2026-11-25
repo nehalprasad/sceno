@@ -170,6 +170,10 @@ const WEDDING = [
   { name: 'Reception', accent: '#D9B8BD', offsetH: 52, hours: 0 },
 ];
 
+/** A function to create: a name, or a name with its start time (ISO) and venue (shared/wedding.mjs). */
+type FunctionInput = string | { name: string; startsAt?: string; venue?: string };
+const MAX_DAYS = 14;
+
 /** Reserves joinCodes/{code} for this event: "ishan-pinki", then "ishan-pinki-2", "-3"... */
 async function claimJoinCode(slug: string, cid: string): Promise<string> {
   for (let n = 1; n < 50; n++) {
@@ -209,7 +213,7 @@ async function uidForPhone(phone: string): Promise<{ uid: string; name: string }
 export const createCelebration = onCall(async (req) => {
   const uid = requireRepresentative(req);
   const { couple, city, private: priv, startsAt, endsAt, functions, adminPhones } = req.data as {
-    couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: string[]; adminPhones?: string[];
+    couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: FunctionInput[]; adminPhones?: string[];
   };
   const names = Array.isArray(couple) ? couple.map((n) => String(n ?? '').trim().slice(0, 40)) : [];
   if (names.length !== 2 || names.some((n) => !n)) throw new HttpsError('invalid-argument', 'couple');
@@ -222,9 +226,10 @@ export const createCelebration = onCall(async (req) => {
   const joinCode = await claimJoinCode(slug, cref.id);
   const parsed = startsAt ? new Date(startsAt) : null;
   const start = parsed && !isNaN(parsed.getTime()) ? parsed : new Date(Date.now() + 30 * 86400000);
-  // The caller sends 11:59 PM on the chosen day, so a one-day Wedding stays one day.
+  // The caller sends 11:59 PM on the last day (shared/wedding.mjs), so a one-day Wedding stays one day.
   const sentEnd = endsAt ? new Date(endsAt).getTime() : NaN;
-  const endsMs = sentEnd > start.getTime() && sentEnd - start.getTime() <= 86400000 ? sentEnd : start.getTime() + 5 * 3600000;
+  if (endsAt && !(sentEnd > start.getTime() && sentEnd - start.getTime() <= MAX_DAYS * 86400000)) throw new HttpsError('invalid-argument', 'dates');
+  const endsMs = endsAt ? sentEnd : start.getTime() + 5 * 3600000;
   const me = (await db.doc(`users/${uid}`).get()).data() ?? {};
   const admins = new Map<string, { name: string; phone: string }>([[uid, { name: me.name ?? '', phone: me.phone ?? '' }]]);
   for (const phone of phones) {
@@ -241,14 +246,19 @@ export const createCelebration = onCall(async (req) => {
   for (const [id, a] of admins) {
     b.set(cref.collection('members').doc(id), { uid: id, name: a.name, phone: a.phone, relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
   }
-  // Only the functions named, all on the chosen day with the time left to set.
+  // Only the functions named. One with a time keeps it; the rest sit on the first day with the time left to set.
   // None named = one "Wedding day" function. No invented dates or times.
-  const picked = WEDDING.filter((s) => Array.isArray(functions) && functions.includes(s.name));
+  const sent = new Map((Array.isArray(functions) ? functions : []).map((f) => (typeof f === 'string' ? [f, {}] : [String(f?.name), f ?? {}]) as [string, Partial<Exclude<FunctionInput, string>>]));
+  const picked = WEDDING.filter((s) => sent.has(s.name));
   const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4' }];
   for (const s of list) {
+    const f = sent.get(s.name) ?? {};
+    const at = f.startsAt ? new Date(f.startsAt) : null;
+    const timed = !!at && !isNaN(at.getTime());
+    const venue = String(f.venue ?? '').trim().slice(0, 80) || String(city || '');
     b.set(cref.collection('subEvents').doc(), {
-      name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(start), timeTbd: true,
-      place: { en: String(city || '') }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
+      name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(timed ? at : start), timeTbd: !timed,
+      place: { en: venue }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
     });
   }
   await b.commit();
@@ -421,5 +431,5 @@ export { startWaLogin, checkWaLogin, devVerifyWaLogin, waWebhook } from './waLog
 export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';
 export { translateCelebration, translateSubEvent } from './translate';
 export { onPhotoApproved } from './access';
-export { issueGatePasses, redeemGatePass } from './gatePass';
+export { issueGatePasses, listGatePasses, redeemGatePass } from './gatePass';
 export { completeBio } from './bio';

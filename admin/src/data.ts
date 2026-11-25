@@ -1,0 +1,36 @@
+import { collection, collectionGroup, doc, getDoc, getDocs, query, where, type Timestamp } from 'firebase/firestore';
+import { call, db } from './firebase';
+import type { MemberLike } from './model';
+
+export interface Wedding {
+  id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number;
+}
+export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string }
+export interface Pass { code: string; redemptions: number }
+
+const toWedding = (id: string, d: Record<string, any>): Wedding => ({
+  id, title: d.title?.en ?? '', city: d.city?.en ?? '', joinCode: d.joinCode ?? id, representativeId: d.representativeId ?? '',
+  startsAt: (d.startsAt as Timestamp).toDate(), endsAt: (d.endsAt as Timestamp).toDate(), guests: d.stats?.guests ?? 0,
+});
+
+/** The Weddings this Representative created: their own admin memberships (the query the rules allow), then the Weddings they set up. */
+export async function myWeddings(uid: string): Promise<Wedding[]> {
+  const ms = await getDocs(query(collectionGroup(db, 'members'), where('uid', '==', uid)));
+  const ws = await Promise.all(ms.docs.filter((m) => m.get('role') === 'admin').map((m) => getDoc(m.ref.parent.parent!)));
+  return ws.filter((w) => w.exists() && w.get('representativeId') === uid)
+    .map((w) => toWedding(w.id, w.data()!))
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+}
+
+export async function weddingPage(id: string) {
+  const ref = doc(db, 'celebrations', id);
+  const [w, subs, members] = await Promise.all([getDoc(ref), getDocs(collection(ref, 'subEvents')), getDocs(collection(ref, 'members'))]);
+  if (!w.exists()) return null;
+  const functions: WeddingFunction[] = subs.docs.map((s) => ({
+    id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '',
+  })).sort((a, b) => Number(a.timeTbd) - Number(b.timeTbd) || a.startsAt.getTime() - b.startsAt.getTime()); // untimed last
+  return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => m.data() as MemberLike) };
+}
+
+export const listPasses = (weddingId: string) => call<{ passes: Pass[] }>('listGatePasses', { weddingId }).then((r) => r.passes);
+export const issuePasses = (weddingId: string, count: number) => call<{ codes: string[] }>('issueGatePasses', { weddingId, count }).then((r) => r.codes);

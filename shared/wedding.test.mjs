@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { weddingRequest, createWedding, joinLink, FUNCTIONS } from './wedding.mjs';
+
+const base = { couple: ['Riya', 'Dev'], city: 'Goa', from: '2026-12-03', to: '2026-12-05', functions: [], admins: [] };
+
+test('dates are IST: from midnight on the first day to 11:59 PM on the last', () => {
+  const r = weddingRequest(base);
+  assert.equal(r.startsAt, '2026-12-02T18:30:00.000Z');
+  assert.equal(r.endsAt, '2026-12-05T18:29:00.000Z');
+});
+test('a missing "to" means a one-day Wedding', () => {
+  assert.equal(weddingRequest({ ...base, to: '' }).endsAt, '2026-12-03T18:29:00.000Z');
+});
+test('each function keeps its IST time and venue; untimed ones send no startsAt', () => {
+  const r = weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-03T10:30', venue: ' Beach lawn ' }, { name: 'Pheras' }] });
+  assert.deepEqual(r.functions, [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Beach lawn' }, { name: 'Pheras', venue: '' }]);
+});
+test('admin phones: spaces dropped, bare 10-digit numbers get +91, blanks ignored', () => {
+  assert.deepEqual(weddingRequest({ ...base, admins: ['+91 98111 11111', '9822222222', ' '] }).adminPhones, ['+919811111111', '+919822222222']);
+});
+test('refuses with the field name', () => {
+  for (const [form, field] of [
+    [{ ...base, couple: ['Riya', ' '] }, 'couple'], [{ ...base, city: '' }, 'city'], [{ ...base, from: '3 Dec' }, 'from'],
+    [{ ...base, to: '2026-12-01' }, 'to'], [{ ...base, from: '2026-02-31', to: '' }, 'from'], [{ ...base, to: '2026-12-20' }, 'to'],
+    [{ ...base, functions: [{ name: 'Haldi', at: '2026-12-03T25:99' }] }, 'functions'], [{ ...base, admins: ['12'] }, 'admins'], [{ ...base, functions: [{ name: 'Brunch' }] }, 'functions'],
+  ]) assert.throws(() => weddingRequest(form), (e) => e.field === field, field);
+});
+test('the functions offered are the ones the backend knows', () => {
+  assert.deepEqual(FUNCTIONS, ['Haldi', 'Mehendi', 'Sangeet', 'Pheras', 'Reception']);
+});
+test('createWedding calls createCelebration then issueGatePasses', async () => {
+  const calls = [];
+  const call = async (name, data) => { calls.push([name, data]); return name === 'createCelebration' ? { id: 'w1' } : { codes: ['ABCDEFGH'] }; };
+  assert.deepEqual(await createWedding(call, base, 3), { id: 'w1', codes: ['ABCDEFGH'] });
+  assert.equal(calls[0][0], 'createCelebration');
+  assert.deepEqual(calls[1], ['issueGatePasses', { weddingId: 'w1', count: 3 }]);
+});
+test('join link carries the Pass code', () => {
+  assert.equal(joinLink('riya-dev', 'ABCDEFGH'), 'https://sceno.app/join/riya-dev?p=ABCDEFGH');
+});

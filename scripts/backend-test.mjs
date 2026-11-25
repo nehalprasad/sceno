@@ -159,6 +159,16 @@ async function main() {
     if (!ms.docs.some((d) => d.id === u.uid)) throw new Error('new admin not keyed by their uid');
     if ((await adb.doc(`celebrations/${r.data.id}`).get()).get('stats.guests') !== ms.size) throw new Error('guest count');
   });
+  await expectOk('functions can carry a time and venue; a multi-day Wedding keeps its last day', async () => {
+    const r = await nehal.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-05T18:29:00.000Z',
+      functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lake lawn' }, { name: 'Reception', venue: '' }], adminPhones: [] });
+    const w = await adb.doc(`celebrations/${r.data.id}`).get();
+    if (w.get('endsAt').toDate().toISOString() !== '2026-12-05T18:29:00.000Z') throw new Error(`endsAt ${w.get('endsAt').toDate().toISOString()}`);
+    const subs = (await adb.collection(`celebrations/${r.data.id}/subEvents`).get()).docs;
+    const h = subs.find((d) => d.get('name') === 'Haldi'), rc = subs.find((d) => d.get('name') === 'Reception');
+    if (h.get('timeTbd') || h.get('startsAt').toDate().toISOString() !== '2026-12-03T05:00:00.000Z' || h.get('place.en') !== 'Lake lawn') throw new Error(JSON.stringify(h.data()));
+    if (!rc.get('timeTbd') || rc.get('place.en') !== 'Udaipur') throw new Error(JSON.stringify(rc.data()));
+  });
   await expectOk('a bad admin phone number is refused', async () => {
     const e = await nehal.call('createCelebration', { couple: ['A', 'B'], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: ['98765'] }).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('phone')) throw new Error(String(e?.message ?? 'allowed'));
@@ -294,6 +304,11 @@ async function main() {
       codes = (await rep.call('issueGatePasses', { weddingId: CID, count: 2 })).data.codes;
       if (codes.length !== 2 || codes.some((c) => !/^[A-Z0-9]{8}$/.test(c))) throw new Error(JSON.stringify(codes));
     });
+    await expectOk('an admin lists the Wedding\'s Pass codes, newest first', async () => {
+      const got = (await rep.call('listGatePasses', { weddingId: CID })).data.passes;
+      if (!codes.every((c) => got.some((p) => p.code === c)) || typeof got[0].redemptions !== 'number') throw new Error(JSON.stringify(got));
+    });
+    await expectDenied('a Guest cannot list Pass codes', () => priya.call('listGatePasses', { weddingId: CID }));
     await expectDenied('a Guest cannot issue Pass codes', () => priya.call('issueGatePasses', { weddingId: CID, count: 1 }));
     const anon = await as();
     const { user } = await signInAnonymously(getAuth(anon.app));

@@ -1,5 +1,13 @@
 {
   "projects": {
     "default": "demo-sceno"
+  },
+  "targets": {
+    "demo-sceno": {
+      "hosting": {
+        "web": ["demo-sceno"],
+        "admin": ["demo-sceno-admin"]
+      }
+    }
   }
 }
