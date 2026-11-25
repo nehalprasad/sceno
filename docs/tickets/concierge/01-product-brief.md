@@ -1,5 +1,7 @@
 # 01 · Product brief (PRODUCT.md)
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** give `impeccable` the product truth it needs before any concierge UI is designed.
 
 **Steps**

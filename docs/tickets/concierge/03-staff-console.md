@@ -1,5 +1,7 @@
 # 03 · Staff web console: create wedding and QR
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** a private web page where staff set up a wedding in one sitting and print its QR.
 
 **Context:** `web/` holds the hosted page (`firebase.json` hosting). Use the `impeccable` skill: the mode is **Operate**, a precise and calm tool following the incumbent maroon and ivory language from `DESIGN.md`.

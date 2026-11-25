@@ -1,5 +1,7 @@
 # 02 · Staff role and concierge wedding model
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** staff can create and own weddings on behalf of couples, all in the one Firebase project.
 
 **Context:** today any signed-in user calls `createCelebration` (`functions/src/index.ts`) and becomes the admin. Roles live in `celebrations/{cid}/members/{uid}.role`, and access is enforced in `firestore.rules`.
@@ -13,7 +15,6 @@
 - Each wedding is saved with:
   - a readable **slug** (`ishan-weds-pinki`), using the existing `claimJoinCode`;
   - `concierge: true`;
-  - `contactEmail: <slug>@<domain>`, with the domain as config;
   - the admins as **pending admins**. When someone signs in with one of those phone numbers they become an admin; there's no admin sign-up.
 - Turn off self-serve creation: in the app, "Create an event" becomes "Contact us". In `createCelebration`, reject callers who aren't staff.
 - Rules: staff can read and write every celebration. Everything else stays the same.

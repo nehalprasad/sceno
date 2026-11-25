@@ -1,5 +1,7 @@
 # 05 · Single-page timeline
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** the guest's home is one scrolling timeline of the whole wedding.
 
 **Context:**

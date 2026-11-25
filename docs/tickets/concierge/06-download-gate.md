@@ -1,5 +1,7 @@
 # 06 · Download gate: admins and completed profiles
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** only admins and guests who completed their profile can download; everyone else can still view and upload.
 
 **Context:**

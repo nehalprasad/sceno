@@ -1,5 +1,7 @@
 # 04 · Redeem invite and anonymous sign-in
 
+> **On hold:** see README. Rewrite from MVP Spec v2 before starting.
+
 **Goal:** a guest goes from scanning the QR to uploading their first photo with nothing to fill in.
 
 **Context:**
