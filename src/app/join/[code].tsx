@@ -1,54 +1,85 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Center, Icon, Txt, useAsync } from '@/components/ui';
-import { SignInForm } from '@/components/SignInForm';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Button, Txt, useAsync } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { dateRange } from '@/lib/dates';
 import { useSession } from '@/lib/session';
-import { events } from '@/services';
-import { colors } from '@/theme';
+import { auth, events } from '@/services';
+import { colors, radius } from '@/theme';
 
-/** Invite link / QR landing. Signed-out people sign in here; signed-in people join straight away. */
+const PASS_LENGTH = 8;
+const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, PASS_LENGTH);
+
+/**
+ * Gate pass landing (TestFlight-style). The Pass code comes from the link (?p=) or is typed;
+ * Enter signs in anonymously, redeems it and lands the Guest on Home. No phone or OTP.
+ * How the app finds the Wedding (decision 04) is open: the link's code only drives the preview.
+ */
 export default function Join() {
-  const { code, i: invite } = useLocalSearchParams<{ code: string; i?: string }>();
+  const { code, p } = useLocalSearchParams<{ code: string; p?: string }>();
   const { t, l } = useLang();
-  const { user, setCelebrationId } = useSession();
-  // Retry once: right after launch the first Firestore read can fail on a cold connection.
-  const { data: c, loading } = useAsync(async () => {
-    try { return await events.byInvite(code ?? ''); }
-    catch { await new Promise((r) => setTimeout(r, 800)); return events.byInvite(code ?? ''); }
-  }, [code]);
-  const [joining, setJoining] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { setUser, setCelebrationId } = useSession();
+  const { data: c } = useAsync(() => events.byInvite(code ?? '').catch(() => undefined), [code]);
+  const [pass, setPass] = useState(clean(p ?? ''));
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!user || !c || joining) return;
-    setJoining(true);
-    events.join(c.id, invite).catch(() => {}).finally(() => { setCelebrationId(c.id); router.replace('/home'); });
-  }, [user, c, joining, setCelebrationId, invite]);
-
-  if (loading || (user && c)) return <Center><Txt color={colors.muted}>…</Txt></Center>;
-  if (!c) {
-    return (
-      <Center>
-        <Icon name="link" size={28} color={colors.maroon} />
-        <Txt font="display" size={28} style={{ textAlign: 'center', marginTop: 12 }}>{t('welcome.badLink')}</Txt>
-        <Txt color={colors.muted} style={{ textAlign: 'center', marginVertical: 12 }}>{t('welcome.badLinkSub')}</Txt>
-        <Button label={t('welcome.scan')} icon="qr" onPress={() => router.replace('/scan')} />
-      </Center>
-    );
+  async function enter() {
+    if (pass.length !== PASS_LENGTH) { setErr(t('join.badPass')); return; }
+    setBusy(true); setErr('');
+    try {
+      const { user, weddingId } = await auth.enterWithPass(pass);
+      setUser(user);
+      setCelebrationId(weddingId);
+      router.replace('/home');
+    } catch (x) {
+      setErr(/bad_pass/.test(String((x as Error)?.message)) ? t('join.badPass') : t('common.somethingWrong'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <SignInForm
-      after={{ joinId: c.id, invite }}
-      pitch={t('join.pitch')}
-      hero={<>
-        <Txt font="displayItalic" size={24} color={colors.ivory}>{t('join.invitedTo')}</Txt>
-        <Txt font="display" size={48} color={colors.ivory} accessibilityRole="header">{l(c.title)}</Txt>
-        <Txt size={15} color={colors.ivory}>
-          {t('join.meta', { dates: dateRange(t, new Date(c.startsAt), new Date(c.endsAt)), city: l(c.city), count: c.subEventCount ?? 0 })}
-        </Txt>
-      </>}
-    />
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.ivory }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="light" />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}>
+        <View style={[styles.hero, { paddingTop: insets.top + 96 }]}>
+          {c && <>
+            <Txt font="displayItalic" size={24} color={colors.ivory}>{t('join.invitedTo')}</Txt>
+            <Txt font="display" size={48} color={colors.ivory} accessibilityRole="header">{l(c.title)}</Txt>
+            <Txt size={15} color={colors.ivory}>
+              {t('join.meta', { dates: dateRange(t, new Date(c.startsAt), new Date(c.endsAt)), city: l(c.city), count: c.subEventCount ?? 0 })}
+            </Txt>
+          </>}
+        </View>
+        <View style={styles.form}>
+          <Txt color={colors.muted}>{t('join.passPitch')}</Txt>
+          <View style={{ gap: 6 }}>
+            <Txt nativeID="passLabel" font="bodySemi" size={14}>{t('join.passCode')}</Txt>
+            <TextInput
+              accessibilityLabelledBy="passLabel" value={pass} onChangeText={(s) => { setPass(clean(s)); setErr(''); }}
+              placeholder={t('join.passCodePh')} placeholderTextColor={colors.muted} autoCapitalize="characters" autoCorrect={false}
+              autoComplete="off" maxLength={PASS_LENGTH} returnKeyType="go" onSubmitEditing={enter}
+              style={[styles.input, err ? { borderColor: colors.danger, borderWidth: 1.5 } : null]}
+            />
+            {!!err && <Txt size={13} color={colors.danger} accessibilityLiveRegion="polite">{err}</Txt>}
+          </View>
+          <Button label={t('join.enter')} loading={busy} disabled={busy || pass.length !== PASS_LENGTH} onPress={enter} />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.maroon, paddingHorizontal: 24, paddingBottom: 28, gap: 8 },
+  form: { paddingHorizontal: 24, paddingTop: 20, gap: 16 },
+  input: {
+    height: 60, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.paper,
+    paddingHorizontal: 14, fontSize: 26, letterSpacing: 6, textAlign: 'center', color: colors.ink,
+  },
+});

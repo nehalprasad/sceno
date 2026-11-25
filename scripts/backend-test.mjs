@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const requireFn = createRequire(new URL('../functions/package.json', import.meta.url));
 const admin = { app: requireFn('firebase-admin/app'), auth: requireFn('firebase-admin/auth'), fs: requireFn('firebase-admin/firestore') };
 import { initializeApp, deleteApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, signInWithCustomToken } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
 import { setLogLevel, collectionGroup, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, setDoc, serverTimestamp, updateDoc, where, Timestamp } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { connectStorageEmulator, getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -258,6 +258,44 @@ async function main() {
       await adb.doc(`loginLimits/${p2}`).delete();
     });
     await deleteApp(guest.app);
+  }
+
+  console.log('\nGate pass (anonymous Guest with a Pass code)');
+  {
+    const rep = await as('nehal');
+    let codes = [];
+    await expectOk('an admin issues Pass codes for the Wedding', async () => {
+      codes = (await rep.call('issueGatePasses', { weddingId: CID, count: 2 })).data.codes;
+      if (codes.length !== 2 || codes.some((c) => !/^[A-Z0-9]{8}$/.test(c))) throw new Error(JSON.stringify(codes));
+    });
+    await expectDenied('a Guest cannot issue Pass codes', () => priya.call('issueGatePasses', { weddingId: CID, count: 1 }));
+    const anon = await as();
+    const { user } = await signInAnonymously(getAuth(anon.app));
+    await expectOk('a bad Pass code is refused with bad_pass', async () => {
+      const e = await anon.call('redeemGatePass', { passCode: 'ZZZZZZZZ' }).then(() => null, (x) => x);
+      if (!String(e?.message).startsWith('bad_pass')) throw new Error(String(e?.message ?? 'allowed'));
+    });
+    await expectOk('a valid Pass code makes the anonymous caller a Guest and returns the Wedding id', async () => {
+      const r = await anon.call('redeemGatePass', { passCode: codes[0].toLowerCase() });
+      if (r.data.weddingId !== CID) throw new Error(JSON.stringify(r.data));
+      const m = await adb.doc(`celebrations/${CID}/members/${user.uid}`).get();
+      if (m.get('role') !== 'guest' || m.get('bio') !== null) throw new Error(JSON.stringify(m.data()));
+    });
+    await expectOk('redeeming the same Pass code again is harmless', async () => {
+      const guests = async () => (await adb.doc(`celebrations/${CID}`).get()).get('stats.guests');
+      const before = await guests();
+      const r = await anon.call('redeemGatePass', { passCode: codes[0] });
+      if (r.data.weddingId !== CID) throw new Error(JSON.stringify(r.data));
+      if (await guests() !== before) throw new Error('counted twice');
+    });
+    await expectOk('the anonymous Guest uploads a photo', async () => {
+      const pref = doc(collection(anon.db, `celebrations/${CID}/photos`));
+      const path = `celebrations/${CID}/${user.uid}/${pref.id}.jpg`;
+      await uploadBytes(ref(anon.st, path), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType: 'image/jpeg' });
+      await setDoc(pref, { subEventId: 'haldi', url: await getDownloadURL(ref(anon.st, path)), storagePath: path, width: 1, height: 1, takenAt: Timestamp.now(), uploaderId: user.uid, uploaderName: '', tags: [], state: 'pending', private: false, createdAt: serverTimestamp() });
+    });
+    await expectDenied('a client cannot write a Gate pass', () => setDoc(doc(anon.db, 'gatePasses/HACKHACK'), { weddingId: CID }));
+    for (const x of [rep, anon]) await deleteApp(x.app);
   }
 
   for (const x of [priya, sunita, stranger, rohan, nehal]) await deleteApp(x.app);

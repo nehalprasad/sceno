@@ -37,6 +37,9 @@ const en = {
   },
   tabs: { home: 'Home', itinerary: 'Itinerary', upload: 'Upload', album: 'Album', profile: 'Bio' },
   join: {
+    passCode: 'Pass code', passCodePh: '8 letters and numbers', enter: 'Enter',
+    passPitch: 'Enter the Pass code from your Gate pass to see the plan and add your photos.',
+    badPass: "That Pass code doesn't work. Check it and try again.",
     invitedTo: "You're invited to celebrate",
     meta: '{{dates}} · {{city}} · {{count}} functions',
     language: 'Language',

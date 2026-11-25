@@ -33,6 +33,12 @@ export const auth = {
   async devVerifyWaLogin(loginId: string, secret: string): Promise<void> { void loginId; void secret; mockWaVerified = true; },
   async startReverify(): Promise<WaLoginStart> { mockWaVerified = false; return auth.startWaLogin('', ''); },
   async checkReverify(loginId: string, secret: string): Promise<boolean> { void loginId; void secret; return mockWaVerified; },
+  async enterWithPass(passCode: string): Promise<{ user: User; weddingId: string }> {
+    await wait(400);
+    if (passCode.trim().toUpperCase() !== 'SCENO234') throw new Error('bad_pass');
+    currentUser ??= { id: 'anon1', name: '', phone: '' };
+    return { user: currentUser, weddingId: 'c1' };
+  },
   async restore(): Promise<User | null> {
     try { const raw = await SecureStore.getItemAsync(SESSION_KEY); currentUser = raw ? JSON.parse(raw) : null; } catch { currentUser = null; }
     return currentUser;

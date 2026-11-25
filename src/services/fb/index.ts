@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
-import { onAuthStateChanged, signInWithCustomToken, signOut as fbSignOut } from 'firebase/auth';
+import { onAuthStateChanged, signInAnonymously, signInWithCustomToken, signOut as fbSignOut } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fb } from '../firebase';
 import type {
@@ -114,6 +114,12 @@ export const auth = {
     await setDoc(doc(fb().db, 'users', id), data, { merge: true });
     me = { ...me, ...(patch.name ? { name: patch.name } : {}), ...(data.avatarUrl ? { avatar: data.avatarUrl as string } : {}) };
     return me;
+  },
+  /** Gate pass: signs in anonymously if needed, redeems the Pass code, returns the Guest and the Wedding id. */
+  async enterWithPass(passCode: string): Promise<{ user: User; weddingId: string }> {
+    const u = fb().auth.currentUser ?? (await signInAnonymously(fb().auth)).user;
+    const r = await call<{ passCode: string }, { weddingId: string }>('redeemGatePass')({ passCode });
+    return { user: await loadMe(u), weddingId: r.data.weddingId };
   },
   async deleteAccount() { await call('deleteAccount')({}); await auth.signOut(); },
   async signOut() { me = null; await fbSignOut(fb().auth).catch(() => {}); },
