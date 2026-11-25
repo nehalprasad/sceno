@@ -17,3 +17,4 @@ Run one ticket per session, in order. Take no screenshots unless the user asks.
 | 09 | [Edit a Wedding on the website](09-website-edit.md) |
 | 10 | [Photos and Guests on the website](10-website-photos-guests.md) |
 | 11 | [Remove admin from the app](11-remove-app-admin.md) |
+| 12 | [Card code plus one-time personal codes](12-card-code-and-personal-codes.md) |
