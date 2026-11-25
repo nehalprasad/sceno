@@ -61,7 +61,7 @@ export const onLanguageChange = (f: (l: Lang) => void) => { langListeners.add(f)
 
 /** Default part names the app creates; these get translated. Host-typed names (Haldi, Sangeet) never are. */
 const DEFAULT_PARTS: Record<string, string> = {
-  'Wedding day': 'weddingDay', 'Birthday party': 'birthdayParty', Party: 'party', 'Main event': 'mainEvent', 'Day 1': 'day1',
+  'Wedding day': 'weddingDay',
 };
 export function partName(t: Tfn, name: string) {
   const k = DEFAULT_PARTS[name];

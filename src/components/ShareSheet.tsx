@@ -14,9 +14,8 @@ import { colors, radius } from '@/theme';
 
 /** The invite message every share uses, so admins and guests send the same text. */
 export function inviteMessage(t: ReturnType<typeof useLang>['t'], l: ReturnType<typeof useLang>['l'], c: Celebration) {
-  const kind = ['wedding', 'birthday', 'party', 'corporate', 'trip'].includes(c.kind ?? '') ? c.kind : 'other';
   // Names are shown exactly as the host typed them (no translation).
-  return t(`inviteMsg.${kind}`, { name: c.title.en, dates: dateRange(t, new Date(c.startsAt), new Date(c.endsAt)), city: l(c.city) });
+  return t('inviteMsg.wedding', { name: c.title.en, dates: dateRange(t, new Date(c.startsAt), new Date(c.endsAt)), city: l(c.city) });
 }
 
 /** A printable QR card: title, dates, QR. Captured to an image for Save QR. */

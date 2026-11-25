@@ -2,7 +2,7 @@ import type { Strings } from './en';
 
 // Event names (Haldi, Mehendi, Sangeet…) are data, not strings: they stay as entered by the host.
 const hi: Strings = {
-  parts: { weddingDay: 'शादी का दिन', birthdayParty: 'जन्मदिन पार्टी', party: 'पार्टी', mainEvent: 'मुख्य कार्यक्रम', day1: 'पहला दिन' },
+  parts: { weddingDay: 'शादी का दिन' },
   common: {
     back: 'वापस',
     photos_one: '{{count}} फ़ोटो',
@@ -38,12 +38,12 @@ const hi: Strings = {
     range: '{{from}} से {{to}}',
     onwards: '{{time}} से',
   },
-  tabs: { home: 'होम', itinerary: 'कार्यक्रम', upload: 'अपलोड', album: 'एल्बम', profile: 'प्रोफ़ाइल' },
+  tabs: { home: 'होम', itinerary: 'कार्यक्रम', upload: 'अपलोड', album: 'एल्बम', profile: 'बायो' },
   join: {
     invitedTo: 'आपको आमंत्रित किया गया है',
-    meta: '{{dates}} · {{city}} · {{count}} कार्यक्रम',
+    meta: '{{dates}} · {{city}} · {{count}} फ़ंक्शन',
     language: 'भाषा',
-    pitch: 'कार्यक्रम देखें, अपनी फ़ोटो जोड़ें, और सबकी फ़ोटो देखें, उन कार्यक्रमों की भी जिनमें आप नहीं आ पाए।',
+    pitch: 'कार्यक्रम देखें, अपनी फ़ोटो जोड़ें, और सबकी फ़ोटो देखें, उन फ़ंक्शन की भी जिनमें आप नहीं आ पाए।',
     name: 'आपका नाम',
     namePlaceholder: 'जिस नाम से परिवार आपको जानता है',
     phone: 'फ़ोन नंबर',
@@ -92,9 +92,9 @@ const hi: Strings = {
     cancel: 'रद्द करें',
   },
   home: {
-    switchEvent: 'इवेंट बदलें',
+    switchEvent: 'शादी बदलें',
     notifications: 'सूचनाएँ, {{count}} नई',
-    profile: 'प्रोफ़ाइल',
+    profile: 'बायो',
     upNext: 'आगे',
     happeningNow: 'अभी चल रहा है',
     seeAll: 'सब देखें',
@@ -114,6 +114,6 @@ const hi: Strings = {
     openPhoto: '{{name}} की फ़ोटो खोलें',
     empty: 'अभी यहाँ कुछ नहीं। {{name}} के दौरान ली गई फ़ोटो यहाँ अपने-आप आएँगी।',
   },
-  push: { channel: 'इवेंट अपडेट' },
+  push: { channel: 'शादी के अपडेट' },
 };
 export default hi;

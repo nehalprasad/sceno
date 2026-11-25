@@ -186,7 +186,7 @@ async function claimJoinCode(slug: string, cid: string): Promise<string> {
 
 export const createCelebration = onCall(async (req) => {
   const uid = signedIn(req);
-  const { kind, name, city, private: priv, startsAt, endsAt, parts } = req.data as { kind: string; name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] };
+  const { name, city, private: priv, startsAt, endsAt, parts } = req.data as { name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] };
   const title = String(name || '').trim().slice(0, 80);
   if (!title) throw new HttpsError('invalid-argument', 'name');
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'event';
@@ -201,29 +201,20 @@ export const createCelebration = onCall(async (req) => {
   const me = (await db.doc(`users/${uid}`).get()).data() ?? {};
   const b = db.batch();
   b.set(cref, {
-    kind, title: { en: title }, city: { en: String(city || '').trim() }, venue: { en: String(city || '').trim() },
+    kind: 'wedding', title: { en: title }, city: { en: String(city || '').trim() }, venue: { en: String(city || '').trim() },
     startsAt: Timestamp.fromDate(start), endsAt: Timestamp.fromMillis(endsMs),
     coverAccent: '#7A1E2C', ownerId: uid, joinCode, published: false, private: !!priv,
     stats: { guests: 1, photos: 0, uploaders: 0, reported: 0 }, createdAt: FieldValue.serverTimestamp(),
   });
   b.set(cref.collection('members').doc(uid), { uid, name: me.name ?? '', phone: me.phone ?? '', relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
-  if (kind === 'wedding') {
-    // Only the parts the host ticked, all on the chosen day with the time left for them to set.
-    // Nothing ticked = one "Wedding day" part. No invented dates or times.
-    const picked = WEDDING.filter((s) => Array.isArray(parts) && parts.includes(s.name));
-    const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4' }];
-    for (const s of list) {
-      b.set(cref.collection('subEvents').doc(), {
-        name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(start), timeTbd: true,
-        place: { en: String(city || '') }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
-      });
-    }
-  } else {
-    // Other kinds start with one part the host can rename; photos need somewhere to land.
-    const first = ({ birthday: 'Birthday party', party: 'Party', corporate: 'Main event', trip: 'Day 1' } as Record<string, string>)[kind] ?? 'Main event';
+  // Only the functions ticked at creation, all on the chosen day with the time left to set.
+  // Nothing ticked = one "Wedding day" function. No invented dates or times.
+  const picked = WEDDING.filter((s) => Array.isArray(parts) && parts.includes(s.name));
+  const list = picked.length ? picked : [{ name: 'Wedding day', accent: '#E8A0B4' }];
+  for (const s of list) {
     b.set(cref.collection('subEvents').doc(), {
-      name: first, accent: '#F2C14E', startsAt: Timestamp.fromDate(start), endsAt: Timestamp.fromMillis(endsMs),
-      place: { en: String(city || '') }, private: false, photoCount: 0, guestCount: 0,
+      name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(start), timeTbd: true,
+      place: { en: String(city || '') }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
     });
   }
   await b.commit();

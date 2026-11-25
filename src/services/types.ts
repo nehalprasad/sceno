@@ -11,7 +11,7 @@ export interface User {
   avatar?: string; // local or Storage URL
 }
 
-/** The whole celebration (a wedding, birthday, trip). */
+/** The whole Wedding. */
 export interface Celebration {
   id: string;
   title: Localized; // "Aarav & Meera"
@@ -21,7 +21,7 @@ export interface Celebration {
   endsAt: string;
   coverAccent: string;
   myRole: Role;
-  kind?: string; // wedding, birthday, party, corporate, trip, other
+  kind?: string; // always 'wedding'; older docs may hold other kinds
   published: boolean; // admin has published the timeline album
   subEventCount?: number; // from the public invite preview
   guestCount?: number; // members joined (kept by functions)
@@ -103,4 +103,4 @@ export interface PickedAsset { uri: string; width: number; height: number; taken
 /** id: a fixed photo id so retries are idempotent. onProgress: 0..1 of the file upload. */
 export interface UploadOpts { id?: string; onProgress?: (fraction: number) => void }
 export interface AdminStats { guests: number; photos: number; uploaders: number; waiting: number; removed: number; notJoined: number; pending?: number }
-export interface NewCelebration { kind: string; name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] }
+export interface NewCelebration { name: string; city: string; private: boolean; startsAt?: string; endsAt?: string; parts?: string[] }

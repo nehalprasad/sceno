@@ -55,8 +55,8 @@
 <script>
 (function () {
   var T = {
-    en: { invited: "You're invited to", open: 'Open in Sceno', hint: "Don't have Sceno yet? Get it, then tap this link again.", bad: 'This invite link does not work', badSub: 'Ask the host to send it again, or scan their QR code.', parts: function (n) { return n === 1 ? '1 event' : n + ' events'; }, other: 'हिंदी', locale: 'en-IN' },
-    hi: { invited: 'आपको न्योता है', open: 'Sceno में खोलें', hint: 'Sceno अभी नहीं है? ऐप लें, फिर यह लिंक दोबारा खोलें।', bad: 'यह न्योते का लिंक काम नहीं कर रहा', badSub: 'मेज़बान से दोबारा भेजने को कहें, या उनका QR कोड स्कैन करें।', parts: function (n) { return n + ' कार्यक्रम'; }, other: 'English', locale: 'hi-IN' }
+    en: { invited: "You're invited to", open: 'Open in Sceno', hint: "Don't have Sceno yet? Get it, then tap this link again.", bad: 'This invite link does not work', badSub: 'Ask whoever sent it to send it again, or scan the QR code.', parts: function (n) { return n === 1 ? '1 function' : n + ' functions'; }, other: 'हिंदी', locale: 'en-IN' },
+    hi: { invited: 'आपको न्योता है', open: 'Sceno में खोलें', hint: 'Sceno अभी नहीं है? ऐप लें, फिर यह लिंक दोबारा खोलें।', bad: 'यह न्योते का लिंक काम नहीं कर रहा', badSub: 'जिसने भेजा है उनसे दोबारा भेजने को कहें, या QR कोड स्कैन करें।', parts: function (n) { return n + ' फ़ंक्शन'; }, other: 'English', locale: 'hi-IN' }
   };
   var lang = 'en';
   try { lang = localStorage.getItem('sceno.lang') || ((navigator.language || '').indexOf('hi') === 0 ? 'hi' : 'en'); } catch (e) {}

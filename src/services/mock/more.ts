@@ -79,15 +79,13 @@ export const admin = {
     const id = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `event-${Date.now()}`;
     const start = input.startsAt ? new Date(input.startsAt) : new Date(MOCK_NOW.getTime() + 30 * 86400000);
     const c: Celebration = { id, title: { en: input.name }, city: { en: input.city }, venue: { en: input.city }, startsAt: start.toISOString(),
-      endsAt: input.endsAt ?? new Date(start.getTime() + 5 * 3600000).toISOString(), coverAccent: '#7A1E2C', myRole: 'admin', published: false };
+      endsAt: input.endsAt ?? new Date(start.getTime() + 5 * 3600000).toISOString(), coverAccent: '#7A1E2C', myRole: 'admin', published: false, kind: 'wedding' };
     celebrations.unshift(c);
-    if (input.kind === 'wedding') {
-      const presets: [string, string][] = [['Mehendi', '#A3B57A'], ['Haldi', '#F2C14E'], ['Sangeet', '#C9A9E0'], ['Pheras', '#E8A0B4'], ['Reception', '#D9B8BD']];
-      const picked = presets.filter(([n]) => input.parts?.includes(n));
-      for (const [name, accent] of picked.length ? picked : [['Wedding day', '#E8A0B4'] as [string, string]]) {
-        subEvents.push({ id: `${id}-${name.toLowerCase().replace(/\s+/g, '-')}`, celebrationId: id, name, startsAt: start.toISOString(), place: { en: input.city },
-          accent, private: name === 'Pheras' && input.private, photoCount: 0, guestCount: 0, timeTbd: true });
-      }
+    const presets: [string, string][] = [['Mehendi', '#A3B57A'], ['Haldi', '#F2C14E'], ['Sangeet', '#C9A9E0'], ['Pheras', '#E8A0B4'], ['Reception', '#D9B8BD']];
+    const picked = presets.filter(([n]) => input.parts?.includes(n));
+    for (const [name, accent] of picked.length ? picked : [['Wedding day', '#E8A0B4'] as [string, string]]) {
+      subEvents.push({ id: `${id}-${name.toLowerCase().replace(/\s+/g, '-')}`, celebrationId: id, name, startsAt: start.toISOString(), place: { en: input.city },
+        accent, private: name === 'Pheras' && input.private, photoCount: 0, guestCount: 0, timeTbd: true });
     }
     return c;
   },

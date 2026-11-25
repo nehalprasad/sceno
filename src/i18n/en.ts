@@ -1,5 +1,5 @@
 const en = {
-  parts: { weddingDay: 'Wedding day', birthdayParty: 'Birthday party', party: 'Party', mainEvent: 'Main event', day1: 'Day 1' },
+  parts: { weddingDay: 'Wedding day' },
   common: {
     back: 'Back',
     photos_one: '{{count}} photo',
@@ -35,12 +35,12 @@ const en = {
     range: '{{from}} to {{to}}',
     onwards: '{{time}} onwards',
   },
-  tabs: { home: 'Home', itinerary: 'Itinerary', upload: 'Upload', album: 'Album', profile: 'Profile' },
+  tabs: { home: 'Home', itinerary: 'Itinerary', upload: 'Upload', album: 'Album', profile: 'Bio' },
   join: {
     invitedTo: "You're invited to celebrate",
-    meta: '{{dates}} · {{city}} · {{count}} events',
+    meta: '{{dates}} · {{city}} · {{count}} functions',
     language: 'Language',
-    pitch: "See the itinerary, add your photos, and see everyone else's, even from events you missed.",
+    pitch: "See the itinerary, add your photos, and see everyone else's, even from functions you missed.",
     name: 'Your name',
     namePlaceholder: 'As your family knows you',
     phone: 'Phone number',
@@ -89,9 +89,9 @@ const en = {
     cancel: 'Cancel',
   },
   home: {
-    switchEvent: 'Switch event',
+    switchEvent: 'Switch wedding',
     notifications: 'Notifications, {{count}} unread',
-    profile: 'Profile',
+    profile: 'Bio',
     upNext: 'Up next',
     happeningNow: 'Happening now',
     seeAll: 'See all',
@@ -111,7 +111,7 @@ const en = {
     openPhoto: 'Open photo by {{name}}',
     empty: 'Nothing here yet. Photos taken during {{name}} land here automatically.',
   },
-  push: { channel: 'Event updates' },
+  push: { channel: 'Wedding updates' },
 };
 export default en;
 export type Strings = typeof en;

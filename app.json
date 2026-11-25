@@ -53,7 +53,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Add your photos from the event to the shared album."
+          "photosPermission": "Add your photos from the wedding to the shared album."
         }
       ],
       "expo-sharing",
@@ -62,14 +62,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Scan the QR code on a Sceno invite to join the event.",
+          "cameraPermission": "Scan the QR code on a Sceno invite to join the wedding.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-calendar",
         {
-          "calendarPermission": "Add Sceno events to your calendar.",
+          "calendarPermission": "Add wedding functions to your calendar.",
           "remindersPermission": false
         }
       ]

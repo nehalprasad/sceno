@@ -11,13 +11,11 @@ import { admin } from '@/services';
 import { colors, fonts, fontsFor, radius } from '@/theme';
 
 const WEDDING_PARTS = ['Mehendi', 'Haldi', 'Sangeet', 'Pheras', 'Reception'];
-const KINDS = ['wedding', 'birthday', 'party', 'corporate', 'trip', 'other'] as const;
 
 export default function Create() {
   const { t, lang } = useLang();
   const { setCelebrationId } = useSession();
   const [toast, show] = useToast();
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('wedding');
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
   const [cover, setCover] = useState<'photo' | 'video'>('photo');
@@ -49,8 +47,8 @@ export default function Create() {
     setBusy(true);
     try {
       const endOfDay = (d: Date) => { const e = new Date(d); e.setHours(23, 59, 0, 0); return e; };
-      const start = new Date(date); start.setHours(kind === 'wedding' ? 16 : 18, 0, 0, 0);
-      const c = await admin.create({ kind, name: name.trim(), city: city.trim(), private: priv, startsAt: start.toISOString(), endsAt: endOfDay(start).toISOString(), parts: kind === 'wedding' ? parts : undefined });
+      const start = new Date(date); start.setHours(16, 0, 0, 0);
+      const c = await admin.create({ name: name.trim(), city: city.trim(), private: priv, startsAt: start.toISOString(), endsAt: endOfDay(start).toISOString(), parts });
       // The card/video picked here becomes the invite everyone shares.
       if (coverUri) {
         await admin.setInvite(c.id, { mediaUri: coverUri, kind: cover === 'video' ? 'video' : 'image' })
@@ -68,17 +66,11 @@ export default function Create() {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 16, gap: 18, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           <Txt font="display" size={34} accessibilityRole="header" style={{ marginTop: 8 }}>{t('create.title')}</Txt>
           <View style={{ gap: 8 }}>
-            <Txt font="bodySemi" size={14}>{t('create.kind')}</Txt>
-            <View style={styles.wrap}>{KINDS.map((k) => tile(k, t(`create.kinds.${k}`), kind === k, () => setKind(k), 48))}</View>
-            {kind === 'wedding' ? (
-              <View style={{ gap: 8, marginTop: 4 }}>
-                <Txt font="bodySemi" size={14}>{t('create.parts')}</Txt>
-                <View style={styles.wrap}>
-                  {WEDDING_PARTS.map((p) => <Chip key={p} label={(parts.includes(p) ? '✓ ' : '') + p} active={parts.includes(p)} onPress={() => togglePart(p)} />)}
-                </View>
-              </View>
-            ) : null}
-            <Txt size={13} color={colors.muted}>{kind === 'wedding' ? t('create.weddingHint') : t('create.otherHint')}</Txt>
+            <Txt font="bodySemi" size={14}>{t('create.parts')}</Txt>
+            <View style={styles.wrap}>
+              {WEDDING_PARTS.map((p) => <Chip key={p} label={(parts.includes(p) ? '✓ ' : '') + p} active={parts.includes(p)} onPress={() => togglePart(p)} />)}
+            </View>
+            <Txt size={13} color={colors.muted}>{t('create.weddingHint')}</Txt>
           </View>
           <View style={{ gap: 6 }}>
             <Txt font="bodySemi" size={14}>{t('create.name')}</Txt>
