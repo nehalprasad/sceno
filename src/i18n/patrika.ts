@@ -1,0 +1,33 @@
+/** Fixed Patrika text. Names, Function names typed by hand, and venues are never translated. */
+export const patrikaEn = {
+  saveTheDate: 'Save the date',
+  weddingOf: 'Together with their families',
+  celebrations: 'The celebrations',
+  directions: 'Directions',
+  until: 'Until {{name}}',
+  days_one: 'day', days_other: 'days',
+  hours_one: 'hour', hours_other: 'hours',
+  minutes_one: 'minute', minutes_other: 'minutes',
+  begun: 'The celebrations have begun',
+  joinUs: 'Join us',
+  withLove: 'We would love to see you there',
+  scroll: 'Scroll to open',
+  mute: 'Mute the song',
+  unmute: 'Play the song',
+};
+export const patrikaHi: typeof patrikaEn = {
+  saveTheDate: 'तारीख़ याद रखें',
+  weddingOf: 'अपने परिवारों के साथ',
+  celebrations: 'समारोह',
+  directions: 'रास्ता देखें',
+  until: '{{name}} तक',
+  days_one: 'दिन', days_other: 'दिन',
+  hours_one: 'घंटा', hours_other: 'घंटे',
+  minutes_one: 'मिनट', minutes_other: 'मिनट',
+  begun: 'समारोह शुरू हो चुके हैं',
+  joinUs: 'आप ज़रूर आइए',
+  withLove: 'आपके आने से हमारी ख़ुशी पूरी होगी',
+  scroll: 'खोलने के लिए स्क्रॉल करें',
+  mute: 'गाना बंद करें',
+  unmute: 'गाना चलाएँ',
+};

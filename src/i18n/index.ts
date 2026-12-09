@@ -6,6 +6,7 @@ import en from './en';
 import hi from './hi';
 import { screensEn, screensHi, partMediaEn, partMediaHi, accessEn, accessHi } from './screens';
 import { loadScriptFonts } from './fonts';
+import { patrikaEn, patrikaHi } from './patrika';
 
 /** UI languages, in picker order. `name` is how speakers write it. */
 export const LANGS = [
@@ -27,8 +28,8 @@ const deviceLang: Lang = (getLocales().map((x) => x.languageCode).find(isLang) a
 
 i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: { ...en, ...screensEn, partMedia: partMediaEn, access: accessEn } },
-    hi: { translation: { ...hi, ...screensHi, partMedia: partMediaHi, access: accessHi } },
+    en: { translation: { ...en, ...screensEn, partMedia: partMediaEn, access: accessEn, patrika: patrikaEn } },
+    hi: { translation: { ...hi, ...screensHi, partMedia: partMediaHi, access: accessHi, patrika: patrikaHi } },
   },
   lng: deviceLang,
   fallbackLng: 'en',

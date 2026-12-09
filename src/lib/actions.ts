@@ -7,7 +7,7 @@ import { OPEN_ENDED_MS } from '@/lib/dates';
 import { partName } from '@/i18n';
 import type { SubEvent } from '@/services';
 
-export function openDirections(s: SubEvent) {
+export function openDirections(s: Pick<SubEvent, 'mapLink' | 'mapsQuery' | 'place'>) {
   const link = s.mapLink?.trim();
   // A pasted Google/Apple Maps link opens as is; anything else is treated as search text.
   if (link && /^https?:\/\//i.test(link)) { Linking.openURL(link).catch(() => {}); return; }
