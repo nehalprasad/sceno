@@ -1,10 +1,11 @@
 import type { Localized } from '@/i18n';
 import type { PatrikaCrop, SubEvent } from '@/services/types';
+import type { PhotoSlot } from './catalog';
+
+export type { PhotoSlot };
 
 export interface WeddingInput { title: Localized; startsAt: string }
 export type FunctionInput = Pick<SubEvent, 'id' | 'name' | 'startsAt' | 'place' | 'private'> & Partial<Pick<SubEvent, 'endsAt' | 'mapLink' | 'mapsQuery' | 'timeTbd'>>;
-/** A Template's photo slot. `aspect` is width / height. */
-export interface PhotoSlot { id: string; aspect: number; label: string }
 export interface SlotPhoto { url: string; crop: PatrikaCrop }
 
 /** Everything a Template renders, already shaped from the Wedding. Names and venues stay as typed. */

@@ -1,7 +1,8 @@
 export declare const FUNCTIONS: readonly string[];
 export declare const FUNCTIONS_HI: Readonly<Record<string, string>>;
 export declare class WeddingFormError extends Error { field: string; fn?: string; }
-export interface WeddingFunctionInput { name: string; at?: string; venue?: string }
+/** mapLink: the venue's Maps pin, a pasted https Google or Apple Maps link. */
+export interface WeddingFunctionInput { name: string; at?: string; venue?: string; mapLink?: string }
 export interface WeddingForm {
   couple: string[]; city: string; from: string; to?: string; private?: boolean;
   functions: (string | WeddingFunctionInput)[]; admins: string[];

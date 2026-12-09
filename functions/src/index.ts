@@ -30,6 +30,8 @@ import { partsForInvite } from './access';
 
 initializeApp();
 setGlobalOptions({ region: 'asia-south1', maxInstances: 10 });
+// After setGlobalOptions: the compiled require runs here, so these get the region too.
+export { createPatrikaPreview, openPatrikaPreview } from './patrika';
 const db = getFirestore();
 
 const MSG91_AUTH_KEY = defineSecret('MSG91_AUTH_KEY');
@@ -182,7 +184,7 @@ const WEDDING = [
 ];
 
 /** A function to create: a name, or a name with its start time (ISO) and venue (shared/wedding.mjs). */
-type FunctionInput = string | { name: string; startsAt?: string; venue?: string };
+type FunctionInput = string | { name: string; startsAt?: string; venue?: string; mapLink?: string };
 const MAX_DAYS = 14;
 
 /** The Couple's two names, trimmed; refuses unless both are there. */
@@ -203,6 +205,11 @@ function parseFunctions(functions: unknown) {
   return WEDDING.filter((s) => sent.has(s.name)).map((s) => ({ ...s, sent: sent.get(s.name)! }));
 }
 const venueOf = (f: { venue?: string }, city: string) => String(f.venue ?? '').trim().slice(0, 80) || city;
+/** The venue's Maps pin: a pasted Google or Apple Maps link, or null. */
+const mapLinkOf = (f: { mapLink?: string }) => {
+  const s = String(f.mapLink ?? '').trim();
+  return /^https:\/\/\S{4,500}$/.test(s) ? s : null;
+};
 
 /** Reserves joinCodes/{code} for this event: "ishan-pinki", then "ishan-pinki-2", "-3"... */
 async function claimJoinCode(slug: string, cid: string): Promise<string> {
@@ -219,10 +226,11 @@ async function claimJoinCode(slug: string, cid: string): Promise<string> {
   return cid;
 }
 
-/** Representatives carry the Auth custom claim `representative: true` (scripts/make-representative.mjs). */
+/** Representatives carry the Auth custom claim `representative: true` (scripts/make-representative.mjs);
+ * Staff (`staff: true`, scripts/make-staff.mjs) set up Weddings too. */
 function requireRepresentative(req: CallableRequest): string {
   const uid = signedIn(req);
-  if (req.auth?.token.representative !== true) throw new HttpsError('permission-denied', 'not_representative');
+  if (req.auth?.token.representative !== true && req.auth?.token.staff !== true) throw new HttpsError('permission-denied', 'not_representative');
   return uid;
 }
 
@@ -285,7 +293,7 @@ export const createCelebration = onCall(async (req) => {
     const venue = venueOf(f, String(city || ''));
     b.set(cref.collection('subEvents').doc(), {
       name: s.name, accent: s.accent, startsAt: Timestamp.fromDate(timed ? at : start), timeTbd: !timed,
-      place: { en: venue }, private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
+      place: { en: venue }, mapLink: mapLinkOf(f), private: s.name === 'Pheras' && !!priv, photoCount: 0, guestCount: 0,
     });
   }
   await b.commit();
@@ -305,7 +313,7 @@ export const updateWedding = onCall(async (req) => {
   };
   const cref = db.doc(`celebrations/${String(weddingId)}`);
   const w = await cref.get();
-  if (!w.exists || w.get('representativeId') !== uid) throw new HttpsError('permission-denied', 'not_yours');
+  if (!w.exists || (w.get('representativeId') !== uid && req.auth?.token.staff !== true)) throw new HttpsError('permission-denied', 'not_yours');
   const names = parseCouple(couple);
   const place = String(city ?? '').trim();
   if (!place) throw new HttpsError('invalid-argument', 'city');
@@ -349,7 +357,7 @@ export const updateWedding = onCall(async (req) => {
   const priv = !!w.get('private');
   for (const s of picked) {
     const t = timeOf(s.sent);
-    const fields = { startsAt: Timestamp.fromMillis(t ?? start), timeTbd: t === null, place: { en: venueOf(s.sent, place) } };
+    const fields = { startsAt: Timestamp.fromMillis(t ?? start), timeTbd: t === null, place: { en: venueOf(s.sent, place) }, mapLink: mapLinkOf(s.sent) };
     const have = subs.find((d) => d.get('name') === s.name);
     if (have) b.update(have.ref, fields);
     else b.set(cref.collection('subEvents').doc(), { name: s.name, accent: s.accent, ...fields, private: s.name === 'Pheras' && priv, photoCount: 0, guestCount: 0 });

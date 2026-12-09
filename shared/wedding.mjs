@@ -34,7 +34,7 @@ export function normalisePhone(s) {
 
 /**
  * @param {{ couple: string[], city: string, from: string, to?: string, private?: boolean,
- *   functions: (string | { name: string, at?: string, venue?: string })[], admins: string[] }} form
+ *   functions: (string | { name: string, at?: string, venue?: string, mapLink?: string })[], admins: string[] }} form
  */
 export function weddingRequest(form) {
   const couple = (form.couple ?? []).map((n) => String(n ?? '').trim());
@@ -47,13 +47,16 @@ export function weddingRequest(form) {
   const end = DAY.test(to) && istValid(`${to}T23:59:00`);
   if (!end || end <= start || end - start > MAX_DAYS * 86400000) throw new WeddingFormError('to');
   const functions = (form.functions ?? []).map((f) => {
-    const { name, at, venue } = typeof f === 'string' ? { name: f } : f;
+    const { name, at, venue, mapLink } = typeof f === 'string' ? { name: f } : f;
+    const pin = String(mapLink ?? '').trim();
+    if (pin && !/^https:\/\/\S{4,500}$/.test(pin)) throw new WeddingFormError('map', name);
     if (!FUNCTIONS.includes(name)) throw new WeddingFormError('functions');
     const when = at ? TIME.test(at) && istValid(`${at}:00`) : null;
     if (at && !when) throw new WeddingFormError('functions', name);
     // Same rule as updateWedding's "outside:<function>" (functions/src/index.ts), caught here first.
     if (when && (when < start || when > end)) throw new WeddingFormError('functions', name);
-    return when ? { name, startsAt: when.toISOString(), venue: String(venue ?? '').trim() } : { name, venue: String(venue ?? '').trim() };
+    const out = when ? { name, startsAt: when.toISOString(), venue: String(venue ?? '').trim() } : { name, venue: String(venue ?? '').trim() };
+    return pin ? { ...out, mapLink: pin } : out;
   });
   const adminPhones = (form.admins ?? []).map(normalisePhone).filter(Boolean);
   if (adminPhones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new WeddingFormError('admins');

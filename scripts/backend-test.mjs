@@ -513,6 +513,36 @@ async function main() {
       const o = await as('patrika-outsider');
       try { await getDoc(published(o.db)); } finally { await deleteApp(o.app); }
     });
+    console.log('\nPatrika preview and Staff setup (ticket 03)');
+    await expectOk('Staff create a Wedding, and a Function keeps its Maps pin', async () => {
+      const r = await staff.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: new Date(2026, 11, 20).toISOString(),
+        functions: [{ name: 'Haldi', venue: 'Lake lawn', mapLink: 'https://maps.app.goo.gl/abc123' }], adminPhones: [] });
+      const subs = await adb.collection(`celebrations/${r.data.id}/subEvents`).get();
+      if (subs.docs[0]?.get('mapLink') !== 'https://maps.app.goo.gl/abc123') throw new Error(JSON.stringify(subs.docs.map((d) => d.data())));
+    });
+    await expectDenied('a Guest cannot make a Patrika preview', () => priya.call('createPatrikaPreview', { weddingId: CID }));
+    let token = '';
+    await expectOk('Staff make a preview token for the draft', async () => {
+      ({ token } = (await staff.call('createPatrikaPreview', { weddingId: CID })).data);
+      if (!token) throw new Error('no token');
+    });
+    await expectOk('anyone with the token opens the draft with the Wedding data and photo URLs, unpublished', async () => {
+      const o = await as('patrika-previewer');
+      try {
+        const r = (await o.call('openPatrikaPreview', { token })).data;
+        if (r.templateId !== 'floral' || !r.wedding?.title?.en || !Array.isArray(r.functions) || !/token=/.test(r.photos?.hero?.url ?? '')) throw new Error(JSON.stringify(r));
+        if (r.song !== null) throw new Error('song file does not exist, so no song URL'); // only hero.jpg was uploaded
+      } finally { await deleteApp(o.app); }
+    });
+    await expectOk('an expired or unknown preview token opens nothing', async () => {
+      await adb.doc(`patrikaPreviews/${token}`).update({ expiresAt: admin.fs.Timestamp.fromMillis(Date.now() - 1000) });
+      for (const t of [token, 'not-a-real-token-123']) {
+        try { await staff.call('openPatrikaPreview', { token: t }); throw new Error(`opened ${t}`); }
+        catch (e) { if (!/not-found/.test(String(e.code ?? e.message))) throw e; }
+      }
+    });
+    await expectDenied('no client reads preview tokens directly', () => getDoc(doc(staff.db, `patrikaPreviews/${token}`)));
+
     await deleteApp(staff.app);
   }
 

@@ -40,6 +40,7 @@ describe('isRepresentative', () => {
     expect(isRepresentative({ representative: true })).toBe(true);
     expect(isRepresentative({ representative: 'true' })).toBe(false);
     expect(isRepresentative({})).toBe(false);
+    expect(isRepresentative({ staff: true })).toBe(true); // Staff set up Weddings too
   });
 });
 
@@ -52,13 +53,13 @@ describe('dayTime', () => {
 describe('editForm', () => {
   const page = {
     wedding: { title: 'Isha & Om', city: 'Pune', startsAt: new Date('2026-12-02T18:30:00Z'), endsAt: new Date('2026-12-04T18:29:00Z'), representativeId: 'rep' },
-    functions: [{ name: 'Haldi', startsAt: new Date('2026-12-03T05:00:00Z'), timeTbd: false, place: 'Lawn' }, { name: 'Pheras', startsAt: new Date('2026-12-02T18:30:00Z'), timeTbd: true, place: 'Pune' }],
+    functions: [{ name: 'Haldi', startsAt: new Date('2026-12-03T05:00:00Z'), timeTbd: false, place: 'Lawn', mapLink: 'https://maps.app.goo.gl/x' }, { name: 'Pheras', startsAt: new Date('2026-12-02T18:30:00Z'), timeTbd: true, place: 'Pune' }],
     members: [{ uid: 'rep', role: 'admin', phone: '+911' }, { uid: 'a', role: 'admin', phone: '+919811111111' }, { uid: 'g', role: 'guest', phone: '+912' }],
   };
   it('fills the New Wedding form in India time; untimed functions have no time; the Representative is not listed as an admin', () => {
     expect(editForm(page)).toEqual({
       couple: ['Isha', 'Om'], city: 'Pune', from: '2026-12-03', to: '2026-12-04',
-      functions: [{ name: 'Haldi', at: '2026-12-03T10:30', venue: 'Lawn' }, { name: 'Pheras', at: '', venue: 'Pune' }],
+      functions: [{ name: 'Haldi', at: '2026-12-03T10:30', venue: 'Lawn', mapLink: 'https://maps.app.goo.gl/x' }, { name: 'Pheras', at: '', venue: 'Pune', mapLink: '' }],
       admins: ['+919811111111'],
     });
   });

@@ -1,10 +1,11 @@
-import type { PhotoSlot } from './data';
+/** A Template's photo slot. `aspect` is width / height. */
+export interface PhotoSlot { id: string; aspect: number; label: string }
 
 /** The sections every Template must render, in this order. */
 export const SECTIONS = ['hero', 'couple', 'functions', 'countdown', 'closing'] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
-/** What Staff and the engine know about a Template, without its React Native code (admin imports this). */
+/** What Staff and the engine know about a Template, without its React Native code (admin imports this, so it imports nothing). */
 export interface TemplateMeta { id: string; name: string; slots: PhotoSlot[]; sections: readonly SectionId[] }
 
 export const TEMPLATES: TemplateMeta[] = [

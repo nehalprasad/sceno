@@ -14,6 +14,10 @@ export const patrikaEn = {
   scroll: 'Scroll to open',
   mute: 'Mute the song',
   unmute: 'Play the song',
+  previewLoading: 'Opening the preview…',
+  previewGone: 'This preview has ended. Make a new one on the Sceno website.',
+  previewFailed: 'The preview couldn’t open. Check your connection and try again.',
+  tryAgain: 'Try again',
 };
 export const patrikaHi: typeof patrikaEn = {
   saveTheDate: 'तारीख़ याद रखें',
@@ -30,4 +34,8 @@ export const patrikaHi: typeof patrikaEn = {
   scroll: 'खोलने के लिए स्क्रॉल करें',
   mute: 'गाना बंद करें',
   unmute: 'गाना चलाएँ',
+  previewLoading: 'प्रीव्यू खुल रहा है…',
+  previewGone: 'यह प्रीव्यू ख़त्म हो गया है। Sceno वेबसाइट पर नया बनाइए।',
+  previewFailed: 'प्रीव्यू नहीं खुला। अपना इंटरनेट देखकर फिर से कोशिश करें।',
+  tryAgain: 'फिर से कोशिश करें',
 };

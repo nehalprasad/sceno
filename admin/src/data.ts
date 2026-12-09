@@ -5,7 +5,7 @@ import type { MemberLike } from './model';
 export interface Wedding {
   id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number;
 }
-export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string }
+export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink: string }
 /** The reusable code on the table card, QR and invite. */
 export interface CardPass { code: string; joined: number }
 /** A code that lets one Guest in. */
@@ -31,7 +31,7 @@ export async function weddingPage(id: string) {
   const [w, subs, members] = await Promise.all([getDoc(ref), getDocs(collection(ref, 'subEvents')), getDocs(collection(ref, 'members'))]);
   if (!w.exists()) return null;
   const functions: WeddingFunction[] = subs.docs.map((s) => ({
-    id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '',
+    id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '', mapLink: s.get('mapLink') ?? '',
   })).sort((a, b) => Number(a.timeTbd) - Number(b.timeTbd) || a.startsAt.getTime() - b.startsAt.getTime()); // untimed last
   return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => m.data() as MemberLike) };
 }

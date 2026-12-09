@@ -3,6 +3,14 @@
 Where a Representative signs in, creates a Wedding and gets its Gate passes, QR code and table card (ticket v2/05).
 Vite + TypeScript + the Firebase web SDK. Creating a Wedding runs `shared/wedding.mjs`, the same code as `scripts/create-wedding.mjs`.
 
+## Staff and the Patrika (ticket 03)
+
+Staff (`node scripts/make-staff.mjs staff@sceno.test sceno-staff-1`) can sign in too. They set up a Wedding with the same form
+(each Function can carry a Maps pin), then open **Patrika** on the Wedding page: pick a Template, upload the song and set its
+start point, fill and crop each photo slot, preview the draft on a phone with a 30-minute QR (`createPatrikaPreview`, opened in the
+app at `sceno://patrika/preview/<token>` through `openPatrikaPreview`), then publish and share the Card code.
+A running Functions emulator must be restarted to pick up new functions.
+
 ## Run locally (emulators)
 
 ```bash

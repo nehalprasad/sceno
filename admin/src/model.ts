@@ -36,7 +36,9 @@ export function adminRows(members: MemberLike[], representativeId: string): Admi
     .map((m) => ({ phone: m.phone ?? '', name: m.name ?? '', joined: !!m.name?.trim() }));
 }
 
-export const isRepresentative = (claims: Record<string, unknown>) => claims.representative === true;
+/** Who may use the website: Representatives, and Staff (who also build the Patrika). */
+export const isRepresentative = (claims: Record<string, unknown>) => claims.representative === true || isStaff(claims);
+export const isStaff = (claims: Record<string, unknown>) => claims.staff === true;
 
 /** "YYYY-MM-DDTHH:mm" in India time. */
 const istLocal = (x: Date) => new Date(x.getTime() + 330 * 60000).toISOString().slice(0, 16);
@@ -44,14 +46,14 @@ const istLocal = (x: Date) => new Date(x.getTime() + 330 * 60000).toISOString().
 /** A saved Wedding as the New Wedding form's values (shared/wedding.mjs WeddingForm), for Edit. */
 export function editForm(page: {
   wedding: { title: string; city: string; startsAt: Date; endsAt: Date; representativeId: string };
-  functions: { name: string; startsAt: Date; timeTbd: boolean; place: string }[];
+  functions: { name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink?: string }[];
   members: MemberLike[];
 }) {
   const { wedding: w } = page;
   const [a = '', b = ''] = w.title.split(' & ');
   return {
     couple: [a, b], city: w.city, from: istLocal(w.startsAt).slice(0, 10), to: istLocal(w.endsAt).slice(0, 10),
-    functions: page.functions.map((f) => ({ name: f.name, at: f.timeTbd ? '' : istLocal(f.startsAt), venue: f.place })),
+    functions: page.functions.map((f) => ({ name: f.name, at: f.timeTbd ? '' : istLocal(f.startsAt), venue: f.place, mapLink: f.mapLink ?? '' })),
     admins: page.members.filter((m) => m.role === 'admin' && m.uid !== w.representativeId).map((m) => m.phone ?? '').filter(Boolean),
   };
 }

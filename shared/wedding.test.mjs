@@ -44,3 +44,9 @@ test('a function outside the Wedding dates is refused, naming it', () => {
   assert.throws(() => weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-07T10:00' }] }), (e) => e.field === 'functions' && e.fn === 'Haldi');
   assert.doesNotThrow(() => weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-05T23:00' }] }));
 });
+
+test('a function keeps its Maps pin; a pin that is not an https link is refused', () => {
+  const r = weddingRequest({ ...base, functions: [{ name: 'Haldi', venue: 'Lawn', mapLink: ' https://maps.app.goo.gl/abc123 ' }] });
+  assert.deepEqual(r.functions, [{ name: 'Haldi', venue: 'Lawn', mapLink: 'https://maps.app.goo.gl/abc123' }]);
+  assert.throws(() => weddingRequest({ ...base, functions: [{ name: 'Haldi', mapLink: 'Leela Palace' }] }), (e) => e.field === 'map' && e.fn === 'Haldi');
+});

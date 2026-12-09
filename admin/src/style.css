@@ -150,3 +150,56 @@ input.flatpickr-input[readonly] { cursor: pointer; background: #fff; }
 }
 
 .check .hi { color: var(--muted, #6B5A50); font-weight: 400; }
+
+/* ---------- Patrika (Staff) ---------- */
+.pk { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .pk { grid-template-columns: 1fr; } }
+.pk-side { position: sticky; top: 16px; }
+.step-head { display: flex; align-items: center; gap: 10px; }
+.step-n { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--maroon); color: var(--maroon); font: 600 14px/25px var(--body); text-align: center; font-variant-numeric: tabular-nums; }
+.panel .step-head + .note { margin-top: 8px; }
+.file { position: relative; }
+.file:focus-within { outline: 2px solid var(--maroon); outline-offset: 2px; }
+.sr:focus { outline: none; }
+
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 180px)); gap: 14px; }
+.tpl { margin: 0; display: grid; gap: 2px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; cursor: pointer; transition: border-color 160ms cubic-bezier(.16,1,.3,1), box-shadow 160ms cubic-bezier(.16,1,.3,1); }
+.tpl img { width: 100%; height: auto; aspect-ratio: 3 / 5; border-radius: 10px; display: block; margin-bottom: 6px; }
+.tpl-name { font: 700 20px/1.2 var(--display); color: var(--ink); }
+.tpl-meta { font-size: 13px; color: var(--muted); font-weight: 400; }
+.tpl:hover { border-color: var(--line-strong); }
+.tpl:has(input:checked) { border-color: var(--maroon); box-shadow: 0 0 0 1px var(--maroon), 0 6px 18px rgba(90,21,32,.10); }
+.tpl:has(input:focus-visible) { outline: 2px solid var(--maroon); outline-offset: 2px; }
+
+audio { width: 100%; margin: 4px 0 12px; accent-color: var(--maroon); }
+.song-start { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--r-field); background: #FFF9F4; border: 1px solid var(--line); }
+.song-start > div:first-child { display: grid; }
+.big { font: 600 28px/1.1 var(--body); color: var(--maroon-deep); }
+.progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 10px 0 0; }
+.progress span { display: block; height: 100%; width: 0; background: var(--maroon); transition: width 200ms linear; }
+
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 16px; align-items: end; }
+.slot { min-width: 0; }
+.frame { position: relative; overflow: hidden; border-radius: 12px; background: #F3E9D9; cursor: grab; touch-action: none; user-select: none; }
+.frame img { position: absolute; max-width: none; pointer-events: none; }
+.frame.dragging { cursor: grabbing; }
+.frame.empty { cursor: default; display: grid; place-items: center; border: 1.5px dashed var(--line-strong); background: #fff; }
+.frame.empty span { color: var(--muted); font-size: 13px; }
+.frame .progress { position: absolute; left: 10px; right: 10px; bottom: 10px; margin: 0; }
+.slot-label { font-weight: 600; font-size: 14px; margin: 8px 0 2px; }
+.zoom { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 400; color: var(--muted); }
+.zoom input[type=range] { flex: 1; padding: 0; border: 0; accent-color: var(--maroon); background: none; }
+.slot .btn.link { padding-left: 0; }
+.slot .err { min-height: 0; }
+
+.todo { margin: 0 0 14px; padding-left: 18px; color: var(--ink-soft); font-size: 14px; }
+.todo li + li { margin-top: 3px; }
+.ready-line { font-weight: 600; color: var(--ok); margin: 12px 0 14px; }
+.pk-act { display: grid; gap: 10px; }
+.pk-act .qr, .share .qr { width: 200px; height: 200px; margin: 6px auto 0; }
+.wrap { word-break: break-all; }
+.share { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); text-align: center; }
+.share h3 { font: 700 20px/1.2 var(--display); color: var(--maroon-deep); margin: 0 0 8px; }
+.share .meta { margin: 0; }
+.share-code { font: 600 26px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.14em; margin: 2px 0 4px; }
+.pin { grid-column: 1 / -1; }
