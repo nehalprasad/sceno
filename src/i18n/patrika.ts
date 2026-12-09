@@ -18,6 +18,10 @@ export const patrikaEn = {
   previewGone: 'This preview has ended. Make a new one on the Sceno website.',
   previewFailed: 'The preview couldn’t open. Check your connection and try again.',
   tryAgain: 'Try again',
+  skip: 'Skip',
+  skipHint: 'Skip the invitation and go to the Wedding',
+  continue: 'Enter the Wedding',
+  replay: 'Watch the invitation again',
 };
 export const patrikaHi: typeof patrikaEn = {
   saveTheDate: 'तारीख़ याद रखें',
@@ -38,4 +42,8 @@ export const patrikaHi: typeof patrikaEn = {
   previewGone: 'यह प्रीव्यू ख़त्म हो गया है। Sceno वेबसाइट पर नया बनाइए।',
   previewFailed: 'प्रीव्यू नहीं खुला। अपना इंटरनेट देखकर फिर से कोशिश करें।',
   tryAgain: 'फिर से कोशिश करें',
+  skip: 'छोड़ें',
+  skipHint: 'निमंत्रण छोड़कर शादी में जाएँ',
+  continue: 'शादी में चलें',
+  replay: 'निमंत्रण फिर से देखें',
 };

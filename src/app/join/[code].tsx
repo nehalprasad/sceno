@@ -10,6 +10,7 @@ import { useLang } from '@/i18n';
 import { dateRange } from '@/lib/dates';
 import { NO_WEDDING, gatePassRoute, parseGatePass } from '@/lib/gatePass';
 import { useSession } from '@/lib/session';
+import { hasUnseenPatrika } from '@/patrika/published';
 import { auth, events } from '@/services';
 import { colors, radius } from '@/theme';
 
@@ -47,7 +48,7 @@ export default function Join() {
       const { user, weddingId } = await auth.enterWithPass(passCode);
       setUser(user);
       setCelebrationId(weddingId);
-      router.replace('/home');
+      router.replace((await hasUnseenPatrika(weddingId)) ? '/patrika/play' : '/home');
     } catch (x) {
       const msg = String((x as Error)?.message);
       setErr(/pass_used/.test(msg) ? t('join.passUsed') : /bad_pass/.test(msg) ? t('join.badPass') : t('common.somethingWrong'));

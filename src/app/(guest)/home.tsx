@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
@@ -14,6 +14,7 @@ import { ShareSheet } from '@/components/ShareSheet';
 import { DownloadSheet } from '@/components/DownloadSheet';
 import { useBioGate } from '@/components/BioSheet';
 import { events, now, photoService, SubEvent, inbox, isAdminRole } from '@/services';
+import { hasUnseenPatrika, loadPublished } from '@/patrika/published';
 import { colors, radius } from '@/theme';
 
 const GRID = 9;
@@ -103,6 +104,13 @@ export default function Home() {
   const UNREAD = (notices ?? []).filter((x) => !x.read).length;
   const ordered = homeOrder(subs ?? [], now());
   const hasPhotos = ordered.some((s) => s.photoCount > 0);
+  // The Patrika: a replay button when one is published, and a republished version plays once more on open.
+  const { data: published } = useAsync(() => loadPublished(celebrationId), [celebrationId]);
+  useEffect(() => {
+    let alive = true;
+    hasUnseenPatrika(celebrationId, true).then((unseen) => { if (alive && unseen) router.push('/patrika/play'); });
+    return () => { alive = false; };
+  }, [celebrationId]);
 
   return (
     <>
@@ -121,6 +129,7 @@ export default function Home() {
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            {published ? <RoundButton icon="sparkle" label={t('patrika.replay')} onPress={() => router.push({ pathname: '/patrika/play', params: { replay: '1' } })} /> : null}
             <RoundButton icon="share" label={t('invite.shareEvent')} onPress={() => setSharing(true)} />
             <RoundButton label={t('home.notifications', { count: UNREAD })} onPress={() => router.push('/notifications')}>
               <Icon name="bell" />
