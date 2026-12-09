@@ -37,3 +37,15 @@ export function gatePassRoute({ joinCode, passCode }: GatePass) {
     ? { pathname: '/join/[code]' as const, params: { code, p: passCode, go: '1' } }
     : { pathname: '/join/[code]' as const, params: { code } };
 }
+
+/**
+ * The link page passes the Play referrer as `sceno_join=<joinCode>&p=<passCode>`.
+ */
+export function parseReferrer(ref: string | null | undefined): GatePass {
+  if (!ref) return {};
+  const q = new URLSearchParams(ref);
+  const code = (q.get('sceno_join') ?? '').toLowerCase();
+  if (!/^[a-z0-9-]{3,60}$/.test(code)) return {};
+  const pass = (q.get('p') ?? '').toUpperCase();
+  return /^[A-Z0-9]{8}$/.test(pass) ? { joinCode: code, passCode: pass } : { joinCode: code };
+}

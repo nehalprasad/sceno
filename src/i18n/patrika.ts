@@ -22,6 +22,10 @@ export const patrikaEn = {
   skipHint: 'Skip the invitation and go to the Wedding',
   continue: 'Enter the Wedding',
   replay: 'Watch the invitation again',
+  offerTitle: 'Join {{couple}}’s Wedding?',
+  offerBody: 'Your code from the invitation link is ready. It will be filled in for you.',
+  offerJoin: 'Join the Wedding',
+  offerLater: 'Not now',
 };
 export const patrikaHi: typeof patrikaEn = {
   saveTheDate: 'तारीख़ याद रखें',
@@ -46,4 +50,8 @@ export const patrikaHi: typeof patrikaEn = {
   skipHint: 'निमंत्रण छोड़कर शादी में जाएँ',
   continue: 'शादी में चलें',
   replay: 'निमंत्रण फिर से देखें',
+  offerTitle: '{{couple}} की शादी में शामिल हों?',
+  offerBody: 'न्योते के लिंक वाला आपका कोड तैयार है। वह अपने-आप भर जाएगा।',
+  offerJoin: 'शादी में शामिल हों',
+  offerLater: 'अभी नहीं',
 };

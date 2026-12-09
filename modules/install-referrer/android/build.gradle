@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.sceno'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.installreferrer"
+}
+
+dependencies {
+  implementation "com.android.installreferrer:installreferrer:2.2"
+}

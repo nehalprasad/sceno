@@ -4,92 +4,208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sceno · You're invited</title>
-<meta name="description" content="Open this invite in Sceno to see the event and share photos.">
+<meta name="description" content="You're invited to a wedding. Open it in Sceno to see the invitation, the plan and the photos.">
 <meta name="theme-color" content="#7A1E2C">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Noto+Serif+Devanagari:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --ivory:#FBF6EE; --paper:#FFFDF8; --ink:#2A1A14; --inkSoft:#4A3A32; --muted:#6B5A50; --maroon:#7A1E2C; --maroonDeep:#5A1520; --line:#E4D8C8; }
+  :root {
+    --ivory:#FBF6EE; --paper:#FFFDF8; --ink:#2A1A14; --inkSoft:#4A3A32; --muted:#6B5A50;
+    --maroon:#7A1E2C; --maroonDeep:#5A1520; --line:#E4D8C8; --blush:#EAD7CC; --gold:#B8893E;
+    --accent: var(--maroon);
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--ivory); color: var(--ink); font-family: Inter, system-ui, sans-serif; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { margin: 0; background: var(--ivory); color: var(--ink); font: 400 17px/1.5 Inter, system-ui, sans-serif; }
   body { min-height: 100dvh; display: flex; flex-direction: column; }
-  header { background: var(--maroon); color: var(--ivory); padding: 40px 20px 32px; text-align: center; }
-  .brand { font-family: "Cormorant Garamond", serif; font-size: 22px; letter-spacing: .08em; opacity: .85; margin: 0 0 18px; }
-  .lead { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 24px; margin: 0; }
-  h1 { font-family: "Cormorant Garamond", serif; font-weight: 600; font-size: clamp(36px, 10vw, 56px); line-height: 1.05; margin: 6px 0 10px; }
-  .meta { font-size: 15px; margin: 0; opacity: .92; }
-  main { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 24px 16px 32px; }
-  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 24px; }
-  /* Never crop the invite card: contain within the frame at its natural aspect ratio. */
-  .card img, .card video { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; border-radius: 10px; }
-  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; border-radius: 999px; font: 600 16px Inter, sans-serif; text-decoration: none; margin-bottom: 12px; }
-  .primary { background: var(--maroon); color: var(--ivory); }
-  .primary:active { background: var(--maroonDeep); }
-  .secondary { background: transparent; color: var(--maroon); border: 1.5px solid var(--maroon); }
-  .stores { display: flex; gap: 12px; } .stores .btn { flex: 1; }
-  .hint { color: var(--muted); font-size: 14px; text-align: center; line-height: 1.5; margin: 8px 0 20px; }
-  .lang { position: absolute; top: 12px; right: 12px; background: rgba(251,246,238,.15); color: var(--ivory); border: 1px solid rgba(251,246,238,.5); border-radius: 999px; padding: 6px 12px; font: 500 14px Inter, sans-serif; cursor: pointer; }
+  ::selection { background: var(--maroon); color: var(--ivory); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  button { font: inherit; color: inherit; }
+
+  header { position: relative; background: var(--accent); color: var(--ivory); text-align: center;
+    padding: calc(env(safe-area-inset-top) + 56px) 20px 44px; overflow: hidden; }
+  /* A thin double rule, like the border on a printed card. */
+  header::after { content: ""; position: absolute; inset: 12px; border: 1px solid rgba(251,246,238,.28);
+    border-radius: 14px; box-shadow: inset 0 0 0 4px var(--accent), inset 0 0 0 5px rgba(251,246,238,.16); pointer-events: none; }
+  .brand { font: 600 15px/1 "Cormorant Garamond", serif; letter-spacing: .32em; margin: 0 0 28px; color: var(--blush); }
+  .lead { font: italic 500 22px/1.3 "Cormorant Garamond", serif; margin: 0; color: var(--blush); }
+  h1 { font: 600 clamp(40px, 12vw, 60px)/1.02 "Cormorant Garamond", serif; margin: 10px 0 16px; text-wrap: balance; letter-spacing: -.01em; }
+  .meta { font-size: 16px; margin: 0; color: var(--blush); }
+  .meta strong { color: var(--ivory); font-weight: 600; }
+  .lang { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 22px); right: 22px; min-height: 36px;
+    background: transparent; color: var(--ivory); border: 1px solid rgba(251,246,238,.5); border-radius: 999px;
+    padding: 4px 14px; font-weight: 500; font-size: 15px; cursor: pointer; }
+
+  main { flex: 1; width: 100%; max-width: 440px; margin: 0 auto; padding: 28px 16px calc(env(safe-area-inset-bottom) + 36px); }
+
+  .code { text-align: center; margin: 0 0 24px; }
+  .code-label { margin: 0 0 8px; font-size: 15px; color: var(--muted); }
+  .code-box { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 72px; padding: 10px 16px;
+    background: var(--paper); border: 1.5px dashed var(--gold); border-radius: 14px; cursor: pointer; }
+  .code-value { font: 600 30px/1 Inter, sans-serif; letter-spacing: .18em; font-variant-numeric: tabular-nums; color: var(--maroon); padding-left: .18em; }
+  .code-copy { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .code-box:active { background: #FBF1E4; }
+
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; padding: 0 20px;
+    border-radius: 999px; font: 600 17px Inter, sans-serif; text-decoration: none; border: 0; cursor: pointer;
+    transition: background-color .2s cubic-bezier(.16,1,.3,1), transform .2s cubic-bezier(.16,1,.3,1); }
+  .btn:active { transform: scale(.98); }
+  .primary { background: var(--maroon); color: var(--ivory); box-shadow: 0 6px 16px -8px rgba(90,21,32,.6); }
+  .primary:hover { background: var(--maroonDeep); }
+  .store { background: var(--ink); color: var(--ivory); }
+  .store:hover { background: #3B2820; }
+  .store svg { width: 22px; height: 22px; flex: none; }
+  .open-note { margin: 10px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
+
+  .new { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+  h2 { font: 600 28px/1.15 "Cormorant Garamond", serif; margin: 0 0 14px; }
+  ol { margin: 0 0 22px; padding: 0; list-style: none; counter-reset: s; }
+  li { counter-increment: s; position: relative; padding: 0 0 12px 40px; color: var(--inkSoft); }
+  li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; background: #F6E6D2; color: var(--maroon); font-weight: 600; font-size: 14px; }
+  .stores { display: grid; gap: 12px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translate(-50%, 16px);
+    background: var(--ink); color: var(--ivory); padding: 12px 18px; border-radius: 12px; font-size: 15px; font-weight: 500;
+    box-shadow: 0 10px 24px -10px rgba(42,26,20,.5); opacity: 0; pointer-events: none; max-width: calc(100% - 32px); text-align: center;
+    transition: opacity .25s cubic-bezier(.16,1,.3,1), transform .35s cubic-bezier(.16,1,.3,1); }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
   .hidden { display: none !important; }
-  :lang(hi) h1, :lang(hi) .lead { font-family: "Cormorant Garamond", "Noto Serif Devanagari", serif; }
+  :lang(hi) h1, :lang(hi) h2, :lang(hi) .lead { font-family: "Noto Serif Devanagari", "Cormorant Garamond", serif; }
+  :lang(hi) h1 { line-height: 1.25; }
+  @media (prefers-reduced-motion: reduce) { .btn, .toast { transition: none; } }
 </style>
 </head>
 <body>
-<button class="lang" id="lang" type="button" aria-label="Switch language">हिंदी</button>
 <header>
+  <button class="lang" id="lang" type="button" lang="hi">हिंदी</button>
   <p class="brand">SCENO</p>
   <p class="lead" id="lead"></p>
   <h1 id="title">…</h1>
   <p class="meta" id="meta"></p>
 </header>
 <main>
-  <div class="card hidden" id="card"></div>
+  <section class="code hidden" id="codeWrap">
+    <p class="code-label" id="codeLabel"></p>
+    <button class="code-box" id="codeBox" type="button">
+      <span class="code-value" id="code"></span>
+      <span class="code-copy" id="codeCopy"></span>
+    </button>
+  </section>
+
   <a class="btn primary" id="open" href="#"></a>
-  <p class="hint" id="hint"></p>
-  <div class="stores">
-    <!-- PLACEHOLDER store links: replace once the app is live. -->
-    <a class="btn secondary" id="ios" href="https://apps.apple.com/app/idREPLACE_WITH_APP_STORE_ID">App Store</a>
-    <a class="btn secondary" id="android" href="https://play.google.com/store/apps/details?id=com.sceno.app">Google Play</a>
-  </div>
+  <p class="open-note" id="openNote"></p>
+
+  <section class="new" id="new">
+    <h2 id="newTitle"></h2>
+    <ol><li id="s1"></li><li id="s2"></li><li id="s3"></li></ol>
+    <div class="stores">
+      <!-- PLACEHOLDER App Store id: replace once the app is live. -->
+      <a class="btn store" id="ios" href="https://apps.apple.com/app/idREPLACE_WITH_APP_STORE_ID">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.8-1.7 0-3.3 1-4.1 2.5-1.8 3.1-.5 7.6 1.3 10.1.9 1.2 1.9 2.6 3.2 2.5 1.3 0 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.1zM14 5.2c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+        <span id="iosLabel"></span>
+      </a>
+      <a class="btn store" id="android" href="https://play.google.com/store/apps/details?id=com.sceno.app">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 2.6c-.3.3-.5.8-.5 1.4v16c0 .6.2 1.1.5 1.4l9-9.4-9-9.4zm10.1 10.5 2.6 2.7-11 6.3 8.4-9zm0-2.2L5.7 2l11 6.3-2.6 2.6zm3.9-1.8 3 1.7c1 .6 1 1.8 0 2.4l-3 1.7-2.8-2.9 2.8-2.9z"/></svg>
+        <span id="androidLabel"></span>
+      </a>
+    </div>
+  </section>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (function () {
   var T = {
-    en: { invited: "You're invited to", open: 'Open in Sceno', hint: "Don't have Sceno yet? Get it, then tap this link again.", bad: 'This invite link does not work', badSub: 'Ask whoever sent it to send it again, or scan the QR code.', parts: function (n) { return n === 1 ? '1 function' : n + ' functions'; }, other: 'हिंदी', locale: 'en-IN' },
-    hi: { invited: 'आपको न्योता है', open: 'Sceno में खोलें', hint: 'Sceno अभी नहीं है? ऐप लें, फिर यह लिंक दोबारा खोलें।', bad: 'यह न्योते का लिंक काम नहीं कर रहा', badSub: 'जिसने भेजा है उनसे दोबारा भेजने को कहें, या QR कोड स्कैन करें।', parts: function (n) { return n + ' फ़ंक्शन'; }, other: 'English', locale: 'hi-IN' }
+    en: {
+      invited: 'You’re invited to the wedding of', open: 'Open in Sceno', openNote: 'Already have Sceno? This opens the invitation.',
+      codeLabel: 'Your code for this Wedding', copy: 'Copy', copied: 'Code copied. Sceno will fill it in for you.',
+      newTitle: 'New to Sceno?', s1: 'Download Sceno. Your code is copied as you tap.', s2: 'Open Sceno once it’s installed.',
+      s3: 'Tap “Join the Wedding”. Your code is already filled in.', ios: 'Download on the App Store', android: 'Get it on Google Play',
+      bad: 'This invitation link doesn’t work', badSub: 'Ask whoever sent it to send it again, or scan the QR on your card.',
+      parts: function (n) { return n === 1 ? '1 function' : n + ' functions'; }, other: 'हिंदी', otherLang: 'hi', locale: 'en-IN'
+    },
+    hi: {
+      invited: 'आप इनकी शादी में आमंत्रित हैं', open: 'Sceno में खोलें', openNote: 'Sceno पहले से है? यह न्योता खोल देगा।',
+      codeLabel: 'इस शादी के लिए आपका कोड', copy: 'कॉपी करें', copied: 'कोड कॉपी हो गया। Sceno उसे अपने-आप भर देगा।',
+      newTitle: 'Sceno पहली बार?', s1: 'Sceno डाउनलोड करें। टैप करते ही आपका कोड कॉपी हो जाता है।', s2: 'इंस्टॉल होने पर Sceno खोलें।',
+      s3: '“शादी में शामिल हों” दबाएँ। आपका कोड पहले से भरा होगा।', ios: 'App Store से डाउनलोड करें', android: 'Google Play से लें',
+      bad: 'यह न्योते का लिंक काम नहीं कर रहा', badSub: 'जिसने भेजा है उनसे दोबारा भेजने को कहें, या अपने कार्ड का QR स्कैन करें।',
+      parts: function (n) { return n + ' फ़ंक्शन'; }, other: 'English', otherLang: 'en', locale: 'hi-IN'
+    }
   };
   var lang = 'en';
   try { lang = localStorage.getItem('sceno.lang') || ((navigator.language || '').indexOf('hi') === 0 ? 'hi' : 'en'); } catch (e) {}
   var path = location.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
-  var id = decodeURIComponent(path[0] === 'join' ? path[1] || '' : path[0] || '');
+  var id = '';
+  try { id = decodeURIComponent(path[0] === 'join' ? path[1] || '' : path[0] || '').toLowerCase(); } catch (e) {}
+  var pass = (new URLSearchParams(location.search).get('p') || '').toUpperCase();
+  if (!/^[A-Z0-9]{8}$/.test(pass)) pass = '';
   var data = null, missing = false;
   var $ = function (x) { return document.getElementById(x); };
 
-  $('open').href = 'sceno://join/' + encodeURIComponent(id);
-  if (/android/i.test(navigator.userAgent)) $('ios').classList.add('hidden');
-  else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) $('android').classList.add('hidden');
+  // What the app reads on first launch: the clipboard (iOS and Android) and the Play install referrer (Android).
+  var link = 'https://sceno.app/join/' + encodeURIComponent(id) + (pass ? '?p=' + pass : '');
+  $('open').href = 'sceno://join/' + encodeURIComponent(id) + (pass ? '?p=' + pass : '');
+  $('android').href += '&referrer=' + encodeURIComponent('sceno_join=' + id + (pass ? '&p=' + pass : ''));
+  var ua = navigator.userAgent;
+  if (/android/i.test(ua)) $('ios').classList.add('hidden');
+  else if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) $('android').classList.add('hidden');
+
+  function copy(text) {
+    try { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text); } catch (e) {}
+    // Fallback for older WebViews (WhatsApp's in-app browser on old Android).
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return Promise.resolve();
+  }
+  var toastTimer;
+  function toast(msg) {
+    var el = $('toast'); el.textContent = msg; el.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove('on'); }, 3200);
+  }
+  function copyLink(show) { var p = copy(link); if (show) p.then(function () { toast(T[lang].copied); }, function () {}); }
+  $('codeBox').onclick = function () { copyLink(true); };
+  // Copy during the tap itself (browsers only allow it then), before the store opens.
+  $('ios').addEventListener('click', function () { copyLink(false); });
+  $('android').addEventListener('click', function () { copyLink(false); });
 
   function pick(v) { return v && typeof v === 'object' ? (v[lang] || v.en || '') : (v || ''); }
   function fmt(d, o) { return new Intl.DateTimeFormat(T[lang].locale, o).format(d); }
   function range(a, b) {
-    var same = a.toDateString() === b.toDateString();
-    var o = { day: 'numeric', month: 'short', year: 'numeric' };
-    return same ? fmt(a, o) : fmt(a, { day: 'numeric', month: 'short' }) + ' – ' + fmt(b, o);
+    var o = { day: 'numeric', month: 'long', year: 'numeric' };
+    if (!b || a.toDateString() === b.toDateString()) return fmt(a, o);
+    return (a.getMonth() === b.getMonth() ? fmt(a, { day: 'numeric' }) : fmt(a, { day: 'numeric', month: 'long' })) + ' – ' + fmt(b, o);
   }
   function render() {
     var t = T[lang];
     document.documentElement.lang = lang;
-    $('lang').textContent = t.other;
-    $('open').textContent = t.open;
-    $('hint').textContent = t.hint;
-    if (missing) { $('lead').textContent = ''; $('title').textContent = t.bad; $('meta').textContent = t.badSub; $('open').classList.add('hidden'); return; }
+    $('lang').textContent = t.other; $('lang').lang = t.otherLang;
+    ['open', 'openNote', 'codeLabel', 'newTitle', 's1', 's2', 's3'].forEach(function (k) { $(k).textContent = t[k]; });
+    $('iosLabel').textContent = t.ios; $('androidLabel').textContent = t.android;
+    $('codeCopy').textContent = t.copy;
+    $('code').textContent = pass;
+    $('codeBox').setAttribute('aria-label', t.codeLabel + ': ' + pass.split('').join(' ') + '. ' + t.copy);
+    $('codeWrap').classList.toggle('hidden', !pass || missing);
+    if (missing) {
+      $('lead').textContent = ''; $('title').textContent = t.bad; $('meta').textContent = t.badSub;
+      $('open').classList.add('hidden'); $('openNote').classList.add('hidden'); $('new').classList.add('hidden');
+      return;
+    }
     if (!data) return;
     $('lead').textContent = t.invited;
     $('title').textContent = pick(data.title);
     document.title = pick(data.title) + ' · Sceno';
-    var bits = [range(data.startsAt, data.endsAt), pick(data.venue) || pick(data.city)];
-    if (data.subEventCount) bits.push(t.parts(data.subEventCount));
-    $('meta').textContent = bits.filter(Boolean).join(' · ');
+    var meta = $('meta'); meta.textContent = '';
+    var when = document.createElement('strong'); when.textContent = range(data.startsAt, data.endsAt); meta.appendChild(when);
+    var rest = [pick(data.venue) || pick(data.city)];
+    if (data.subEventCount) rest.push(t.parts(data.subEventCount));
+    rest = rest.filter(Boolean);
+    if (rest.length) meta.appendChild(document.createTextNode(' · ' + rest.join(' · ')));
   }
   $('lang').onclick = function () { lang = lang === 'en' ? 'hi' : 'en'; try { localStorage.setItem('sceno.lang', lang); } catch (e) {} render(); };
 
@@ -104,20 +220,19 @@
   }
   function load(cfg) {
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-    var base = local ? 'http://127.0.0.1:8085' : 'https://firestore.googleapis.com';
-    var url = base + '/v1/projects/' + cfg.projectId + '/databases/(default)/documents/invitePreviews/' + encodeURIComponent(id) + (cfg.apiKey && !local ? '?key=' + cfg.apiKey : '');
-    return fetch(url).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (doc) {
-      var f = doc.fields || {}; data = {};
-      for (var k in f) data[k] = val(f[k]);
-      if (data.coverAccent) { document.querySelector('header').style.background = data.coverAccent; }
-      var m = data.inviteMedia;
-      if (m && m.url) {
-        var el = document.createElement(m.kind === 'video' ? 'video' : 'img');
-        el.src = m.url;
-        if (m.kind === 'video') { el.controls = true; el.playsInline = true; el.muted = true; } else { el.alt = pick(data.title); }
-        $('card').appendChild(el); $('card').classList.remove('hidden');
-      }
-    });
+    var base = (local ? 'http://' + location.hostname + ':8085' : 'https://firestore.googleapis.com') + '/v1/projects/' + cfg.projectId + '/databases/(default)/documents/';
+    var key = cfg.apiKey && !local ? '?key=' + cfg.apiKey : '';
+    function get(p) { return fetch(base + p + key).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+    function fields(doc) { var f = doc.fields || {}, o = {}; for (var k in f) o[k] = val(f[k]); return o; }
+    // The link carries the Card's name code ("aarav-meera"); joinCodes points it at the Wedding's id.
+    return get('invitePreviews/' + encodeURIComponent(id))
+      .catch(function () { return get('joinCodes/' + encodeURIComponent(id)).then(function (j) { return get('invitePreviews/' + encodeURIComponent(fields(j).cid)); }); })
+      .then(function (doc) {
+        data = fields(doc);
+        data.startsAt = new Date(data.startsAt); data.endsAt = data.endsAt ? new Date(data.endsAt) : null;
+        if (isNaN(data.startsAt)) throw 0;
+        if (data.coverAccent) document.documentElement.style.setProperty('--accent', data.coverAccent);
+      });
   }
   render();
   if (!id) { missing = true; render(); return; }
