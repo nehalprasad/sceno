@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 600" role="img" aria-label="Royal Template: a gold palace arch lit by lamps around the couple's names">
+<title>Royal</title>
+<defs>
+<linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9C7A35"/><stop offset=".45" stop-color="#D9B15A"/><stop offset=".5" stop-color="#FFF4D6"/><stop offset=".55" stop-color="#D9B15A"/><stop offset="1" stop-color="#9C7A35"/></linearGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#FFAA46" stop-opacity=".6"/><stop offset="1" stop-color="#FFAA46" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="360" height="600" fill="#15122B"/>
+<g fill="none" stroke="#D9B15A" stroke-opacity=".16"><path d="M-80 600 L-80 330 C-80 280 -40 255 -20 235 C0 255 40 280 40 330 L40 600"/><path d="M320 600 L320 330 C320 280 360 255 380 235 C400 255 440 280 440 330 L440 600"/></g>
+<path d="M30 540 L30 225 C30 134 132 96 180 60 C228 96 330 134 330 225 L330 540Z" fill="#1E1A3A" stroke="url(#gd)" stroke-width="2.5"/>
+<path d="M42 528 L42 230 C42 146 138 110 180 76 C222 110 318 146 318 230 L318 528Z" fill="none" stroke="#9C7A35" stroke-width="1"/>
+<circle cx="30" cy="528" r="34" fill="url(#lamp)"/><path d="M30 516 c4 7 4 12 0 14 c-4 -2 -4 -7 0 -14z" fill="#FFB84D"/>
+<circle cx="330" cy="528" r="34" fill="url(#lamp)"/><path d="M330 516 c4 7 4 12 0 14 c-4 -2 -4 -7 0 -14z" fill="#FFB84D"/>
+<g font-family="Cormorant Garamond, Georgia, serif" text-anchor="middle">
+<text x="180" y="262" font-size="42" font-weight="700" fill="#F6EBD3">Aarav</text>
+<text x="180" y="300" font-size="30" font-style="italic" fill="#D9B15A">&amp;</text>
+<text x="180" y="344" font-size="42" font-weight="700" fill="#F6EBD3">Meera</text>
+<path d="M130 372 H170 M190 372 H230" stroke="#9C7A35"/><rect x="176.5" y="368.5" width="7" height="7" fill="#D9B15A" transform="rotate(45 180 372)"/>
+<text x="180" y="408" font-size="19" font-weight="600" fill="#F6EBD3">Saturday, 12 December</text>
+</g>
+</svg>

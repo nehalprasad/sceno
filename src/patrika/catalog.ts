@@ -20,6 +20,17 @@ export const TEMPLATES: TemplateMeta[] = [
     ],
     sections: SECTIONS,
   },
+  {
+    id: 'royal',
+    name: 'Royal',
+    slots: [
+      { id: 'hero', aspect: 3 / 5, label: 'The couple together (tall, centre arch)' },
+      { id: 'partner1', aspect: 2 / 3, label: 'First name in the title (left arch)' },
+      { id: 'partner2', aspect: 2 / 3, label: 'Second name in the title (right arch)' },
+      { id: 'closing', aspect: 4 / 5, label: 'Closing photo (arch)' },
+    ],
+    sections: SECTIONS,
+  },
 ];
 
 export const DEFAULT_TEMPLATE_ID = 'floral';
