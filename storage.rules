@@ -21,6 +21,14 @@ service firebase.storage {
         && request.resource.size < 25 * 1024 * 1024
         && request.resource.contentType.matches('(image|video)/.*');
     }
+    // Patrika media (song, photos): patrika/{cid}/{file}. Staff write; Staff and members of the Wedding read.
+    // Draft-only files are not hidden from members here; paths are only known from the Patrika doc.
+    match /patrika/{cid}/{file} {
+      allow read: if (request.auth != null && request.auth.token.get('staff', false) == true) || member(cid);
+      allow write: if request.auth != null && request.auth.token.get('staff', false) == true
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches('(image|audio)/.*');
+    }
     // Profile photos: anyone signed in can see them; only the owner writes.
     match /avatars/{file} {
       allow read: if request.auth != null;

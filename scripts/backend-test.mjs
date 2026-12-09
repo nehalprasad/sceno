@@ -485,6 +485,37 @@ async function main() {
     for (const x of [rep, ...g]) await deleteApp(x.app);
   }
 
+  console.log('\nPatrika (Staff writes, Guests read the published one)');
+  {
+    const staff = await as('staff-asha', { staff: true });
+    const draft = (db) => doc(db, `celebrations/${CID}/patrika/draft`);
+    const published = (db) => doc(db, `celebrations/${CID}/patrika/published`);
+    const patrika = (status) => ({
+      templateId: 'floral',
+      song: { path: `patrika/${CID}/song.m4a`, startSec: 12 },
+      photos: { hero: { path: `patrika/${CID}/hero.jpg`, crop: { x: 0, y: 0, w: 1, h: 1 } } },
+      status, version: 1, publishedAt: status === 'published' ? Timestamp.now() : null,
+    });
+    await expectOk('Staff writes the draft and the published Patrika', async () => {
+      await setDoc(draft(staff.db), patrika('draft'));
+      await setDoc(published(staff.db), patrika('published'));
+    });
+    await expectOk('Staff upload a Patrika photo', () => uploadBytes(ref(staff.st, `patrika/${CID}/hero.jpg`), new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType: 'image/jpeg' }));
+    await expectDenied('a Representative cannot write the Patrika', () => setDoc(draft(sunita.db), patrika('draft')));
+    await expectDenied('a Guest cannot write the Patrika', () => setDoc(published(priya.db), patrika('published')));
+    await expectDenied('a Representative cannot upload Patrika media', () => uploadBytes(ref(sunita.st, `patrika/${CID}/x.jpg`), new Uint8Array([1]), { contentType: 'image/jpeg' }));
+    await expectOk('a Guest reads the published Patrika', async () => {
+      const s = await getDoc(published(priya.db));
+      if (s.get('templateId') !== 'floral') throw new Error(JSON.stringify(s.data()));
+    });
+    await expectDenied('a Guest cannot read the draft', () => getDoc(draft(priya.db)));
+    await expectDenied('an outsider cannot read the published Patrika', async () => {
+      const o = await as('patrika-outsider');
+      try { await getDoc(published(o.db)); } finally { await deleteApp(o.app); }
+    });
+    await deleteApp(staff.app);
+  }
+
   for (const x of [priya, sunita, stranger, rohan, nehal]) await deleteApp(x.app);
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

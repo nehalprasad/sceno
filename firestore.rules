@@ -3,6 +3,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
+    // Staff: Sceno's own team (custom claim staff: true, set by scripts/make-staff.mjs).
+    function isStaff() { return signedIn() && request.auth.token.get('staff', false) == true; }
     function memberDoc(cid) { return /databases/$(db)/documents/celebrations/$(cid)/members/$(request.auth.uid); }
     function member(cid) { return signedIn() && exists(memberDoc(cid)); }
     function role(cid) { return get(memberDoc(cid)).data.role; }
@@ -48,6 +50,15 @@ service cloud.firestore {
       allow update: if isAdmin(cid) && onlyChanges(['title', 'city', 'venue', 'startsAt', 'endsAt', 'coverAccent', 'private', 'inviteMedia', 'inviteText', 'holdUploads']);
       allow create, delete: if false; // createCelebration function
 
+      // Patrika: the Wedding's animated invitation. Two docs: patrika/draft and patrika/published.
+      // Couple names, Functions, dates and venues are read from the Wedding, never stored here.
+      // Staff only write; Guests read the published one. Draft previews for non-Staff come via a token (ticket 03).
+      match /patrika/{which} {
+        allow read: if isStaff() || (which == 'published' && member(cid));
+        allow write: if isStaff() && which in ['draft', 'published']
+          && request.resource.data.status == (which == 'draft' ? 'draft' : 'published')
+          && request.resource.data.templateId is string;
+      }
       match /members/{uid} {
         allow read: if member(cid);
         // All admins are equal: any admin may change anyone's role (including other admins) or remove them,

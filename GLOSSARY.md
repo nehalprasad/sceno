@@ -16,7 +16,21 @@ _Avoid_: Part, sub-event, event
 The two people getting married at a Wedding.
 _Avoid_: Hosts, bride and groom (as a role name)
 
+## Invitation
+
+**Patrika**:
+The Wedding's animated invitation.
+_Avoid_: Invite, e-card
+
+**Template**:
+One Patrika design, with its own photo slots.
+_Avoid_: Theme
+
 ## People
+
+**Staff**:
+Sceno's team, who set up Weddings.
+_Avoid_: Admin, support
 
 **Representative**:
 A person who sets up and runs a Wedding on the Couple's behalf.

@@ -103,3 +103,16 @@ export interface PickedAsset { uri: string; width: number; height: number; taken
 /** id: a fixed photo id so retries are idempotent. onProgress: 0..1 of the file upload. */
 export interface UploadOpts { id?: string; onProgress?: (fraction: number) => void }
 export interface AdminStats { guests: number; photos: number; uploaders: number; waiting: number; removed: number; notJoined: number; pending?: number }
+
+/** A Wedding's Patrika: celebrations/{id}/patrika/{draft|published}. Written by Staff only.
+ * Couple names, Functions, dates and venues come from the Wedding, never copied here. */
+export interface PatrikaCrop { x: number; y: number; w: number; h: number } // fractions of the image, 0..1
+export interface PatrikaPhoto { path: string; crop: PatrikaCrop } // Storage path under patrika/{weddingId}/
+export interface Patrika {
+  templateId: string;
+  song: { path: string; startSec: number } | null;
+  photos: Record<string, PatrikaPhoto>; // Template slot id -> photo
+  status: 'draft' | 'published';
+  publishedAt: string | null;
+  version: number;
+}
