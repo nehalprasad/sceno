@@ -10,7 +10,7 @@ import 'flatpickr/dist/flatpickr.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
-import { changeCardCode, issuePasses, listPasses, myWeddings, weddingPage, type PersonalPass } from './data';
+import { answerCodeRequest, changeCardCode, issuePasses, listCodeRequests, listPasses, myWeddings, weddingPage, type CodeRequest, type PersonalPass, type Wedding } from './data';
 import { adminRows, dateRange, dayTime, editForm, isRepresentative, isStaff, STATUS_LABEL, weddingStatus } from './model';
 import { patrikaView } from './patrikaView';
 import { weddingAccountCard } from './weddingAccount';
@@ -209,7 +209,7 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
 // ---------- Wedding page ----------
 async function weddingView(id: string) {
   loading();
-  const [page, passes] = await Promise.all([weddingPage(id), listPasses(id)]);
+  const [page, passes, requests] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id)]);
   if (!page) { show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); return; }
   const { wedding: w, functions, members } = page;
   const st = weddingStatus(w.startsAt, w.endsAt);
@@ -218,6 +218,7 @@ async function weddingView(id: string) {
   const used = passes.personal.filter((p) => p.used).length;
   show(`<a class="back noprint" href="#/">All Weddings</a>
   <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><div class="head-actions"><span class="status s-${st}">${STATUS_LABEL[st]}</span><a class="btn ghost small" href="#/w/${esc(w.id)}/edit">Edit</a>${staff ? `<a class="btn small" href="#/w/${esc(w.id)}/patrika">Patrika</a>` : ''}</div></div>
+  ${requestsPanel(requests, w)}
   <div class="cols noprint">
     <section class="panel" aria-labelledby="pc-h">
       <div class="panel-head"><h2 id="pc-h">Personal codes</h2><span class="count">${used} of ${passes.personal.length} used</span></div>
@@ -269,6 +270,13 @@ async function weddingView(id: string) {
       setTimeout(() => { b.textContent = 'Copy'; }, 1600);
     };
   });
+  app.querySelectorAll<HTMLButtonElement>('button[data-req]').forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Making code…';
+      try { await answerCodeRequest(id, b.dataset.req!); await weddingView(id); }
+      catch (e) { $('#rerr').textContent = errorText(e); b.disabled = false; b.textContent = 'Make new code'; }
+    };
+  });
   $('#more').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const n = Number($<HTMLInputElement>('#n').value);
@@ -279,6 +287,26 @@ async function weddingView(id: string) {
     catch (e) { $('#perr').textContent = errorText(e); btn.disabled = false; btn.textContent = 'Issue'; }
   });
 }
+const requestsPanel = (rs: CodeRequest[], w: Wedding) => {
+  if (!rs.length) return '';
+  const open = rs.filter((r) => r.status === 'open').length;
+  const row = (r: CodeRequest) => {
+    const why = r.reason === 'off' ? `${esc(r.passCode)} was turned off` : `${esc(r.passCode)} was used by someone else`;
+    const when = r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    if (!r.sentCode) return `<li><span class="num">${esc(r.phone)}</span><span class="meta">${why} · ${esc(when)}</span>
+      <span class="row-actions"><button class="btn small" type="button" data-req="${esc(r.id)}">Make new code</button></span></li>`;
+    const text = encodeURIComponent(`Sceno has sent you a wedding invite code for the ${w.title} wedding on ${dateRange(w.startsAt, w.endsAt)}. Your code: ${r.sentCode}. Open ${joinLink(w.joinCode, r.sentCode)} or enter it in the Sceno app.`);
+    const wa = r.phone.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1');
+    return `<li class="is-used"><span class="num">${esc(r.phone)}</span><span class="meta">New code <code>${esc(r.sentCode)}</code> · ${r.whatsapp ? 'Sent on WhatsApp' : 'Not sent yet: send it yourself'}</span>
+      <span class="row-actions"><a class="btn link" href="https://wa.me/${wa}?text=${text}" target="_blank" rel="noopener">WhatsApp</a><a class="btn link" href="sms:${esc(r.phone)}?&body=${text}">Message</a></span></li>`;
+  };
+  return `<section class="panel noprint" aria-labelledby="rq-h">
+    <div class="panel-head"><h2 id="rq-h">Code requests</h2><span class="count">${open} waiting</span></div>
+    <p class="note">Guests whose Pass code was used by someone else or turned off. Make new code sends it to them on WhatsApp from Sceno’s number. If that can’t go, send it yourself with the WhatsApp or Message link.</p>
+    <ul class="pcodes">${rs.map(row).join('')}</ul>
+    <p class="err" role="alert" id="rerr"></p>
+  </section>`;
+};
 const personalItem = (p: PersonalPass, joinCode: string) => {
   const link = joinLink(joinCode, p.code);
   const who = p.used ? (p.usedByName ? `Used by ${esc(p.usedByName)}` : 'Used') : 'Unused';
@@ -307,7 +335,13 @@ async function route() {
 
 onAuthStateChanged(auth, async (u) => {
   user = u;
-  rep = u ? isRepresentative((await u.getIdTokenResult(true)).claims) : false;
+  try {
+    rep = u ? isRepresentative((await u.getIdTokenResult(true)).claims) : false;
+  } catch {
+    // The saved session points at an account that no longer exists (e.g. emulators were reset): start over.
+    await signOut(auth);
+    return;
+  }
   who.innerHTML = u ? `<span>${esc(u.email)}</span><button class="btn link light" type="button" id="signout">Sign out</button>` : '';
   document.getElementById('signout')?.addEventListener('click', () => signOut(auth));
   route();

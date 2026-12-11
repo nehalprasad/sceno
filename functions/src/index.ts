@@ -537,5 +537,5 @@ export { startWaLogin, checkWaLogin, devVerifyWaLogin, waWebhook } from './waLog
 export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';
 export { translateCelebration, translateSubEvent } from './translate';
 export { onPhotoApproved } from './access';
-export { changeCardCode, issueGatePasses, listGatePasses, redeemGatePass } from './gatePass';
+export { answerCodeRequest, changeCardCode, issueGatePasses, listCodeRequests, listGatePasses, redeemGatePass, requestPassCode } from './gatePass';
 export { completeBio } from './bio';

@@ -11,6 +11,7 @@
 import { FieldValue, getFirestore, type Transaction } from 'firebase-admin/firestore';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { randomInt } from 'node:crypto';
+import { defineSecret } from 'firebase-functions/params';
 
 // No 0/O or 1/I/L, so a code read aloud or off a card is typed right.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -114,7 +115,8 @@ export const redeemGatePass = onCall(async (req) => {
   const weddingId = await db().runTransaction(async (tx: Transaction) => {
     const pass = await tx.get(pref);
     const wid = pass.get('weddingId') as string | undefined;
-    if (!wid || pass.get('off')) throw new HttpsError('not-found', 'bad_pass');
+    if (!wid) throw new HttpsError('not-found', 'bad_pass');
+    if (pass.get('off')) throw new HttpsError('failed-precondition', 'pass_off');
     const wref = db().doc(`celebrations/${wid}`);
     const mref = wref.collection('members').doc(uid);
     const uref = db().doc(`users/${uid}`);
@@ -132,4 +134,105 @@ export const redeemGatePass = onCall(async (req) => {
   });
   console.log('redeemGatePass', { uid, weddingId });
   return { weddingId };
+});
+
+const REQUESTS_PER_GUEST = 3;
+const META_WA_TOKEN = defineSecret('META_WA_TOKEN');
+const META_WA_PHONE_ID = defineSecret('META_WA_PHONE_ID');
+/** Meta-approved template (category Utility). Its body must be, word for word:
+ *  "Sceno has sent you a wedding invite code for the {{1}} wedding on {{2}}. Your code: {{3}}. Open {{4}} or enter it in the Sceno app." */
+export const NEW_CODE_TEMPLATE = 'sceno_new_code';
+const JOIN_BASE = 'https://sceno.app';
+
+const ist = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', ...o });
+/** "2–3 Dec 2026", "30 Nov – 2 Dec 2026", "3 Dec 2026". */
+export function weddingDates(a: Date, b: Date) {
+  const full = (x: Date) => ist(x, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (full(a) === full(b)) return full(a);
+  const sameMonth = ist(a, { month: 'short', year: 'numeric' }) === ist(b, { month: 'short', year: 'numeric' });
+  return sameMonth ? `${ist(a, { day: 'numeric' })}–${full(b)}` : `${ist(a, { day: 'numeric', month: 'short' })} – ${full(b)}`;
+}
+/** The words of the new-code message, filled in; the template's {{1}}..{{4}}. */
+export const newCodeParams = (title: string, dates: string, code: string, joinCode: string) => [title, dates, code, `${JOIN_BASE}/${joinCode}?p=${code}`];
+export const newCodeText = ([t, d, c, l]: string[]) => `Sceno has sent you a wedding invite code for the ${t} wedding on ${d}. Your code: ${c}. Open ${l} or enter it in the Sceno app.`;
+
+/** Sends the new-code template on WhatsApp. False when WhatsApp isn't set up (emulators, dev) or Meta refuses. */
+async function sendNewCode(phone: string, params: string[]): Promise<boolean> {
+  const to = phone.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1');
+  const secret = (s: typeof META_WA_TOKEN) => { try { return s.value(); } catch { return ''; } };
+  const token = process.env.FUNCTIONS_EMULATOR === 'true' ? '' : secret(META_WA_TOKEN);
+  const phoneId = token ? secret(META_WA_PHONE_ID) : '';
+  if (!token || token === 'dev' || !phoneId) { console.log(`[dev] WhatsApp not set up; would send to +${to}: ${newCodeText(params)}`); return false; }
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'template', template: {
+        name: NEW_CODE_TEMPLATE, language: { code: 'en' }, components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }] } }),
+    });
+    if (!res.ok) console.warn('sendNewCode', res.status, await res.text().catch(() => ''));
+    return res.ok;
+  } catch (e) {
+    console.warn('sendNewCode', e);
+    return false;
+  }
+}
+const cleanPhone = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\d+]/g, '') : '');
+
+/**
+ * A Guest whose Pass code was used by someone else or turned off asks for a new one.
+ * codeRequests/{id} { weddingId, passCode, reason, phone, uid, status: 'open'|'sent', createdAt, sentCode?, sentAt? }
+ */
+export const requestPassCode = onCall(async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'sign_in');
+  const { passCode, phone: rawPhone } = (req.data ?? {}) as { passCode?: unknown; phone?: unknown };
+  const code = normalisePassCode(passCode);
+  const phone = cleanPhone(rawPhone);
+  if (phone.replace('+', '').length < 10 || phone.length > 16) throw new HttpsError('invalid-argument', 'bad_phone');
+  const pass = await db().doc(`gatePasses/${code || '-'}`).get();
+  const weddingId = pass.get('weddingId') as string | undefined;
+  if (!weddingId) throw new HttpsError('not-found', 'bad_pass');
+  const off = !!pass.get('off');
+  const used = pass.get('kind') === 'personal' && !!pass.get('usedBy') && pass.get('usedBy') !== req.auth.uid;
+  if (!off && !used) throw new HttpsError('failed-precondition', 'pass_works');
+  const reason = off ? 'off' : 'used';
+  // At most REQUESTS_PER_GUEST requests ever, answered or not, so one person cannot farm codes.
+  const mine = await db().collection('codeRequests').where('uid', '==', req.auth.uid).get();
+  if (mine.size >= REQUESTS_PER_GUEST) throw new HttpsError('resource-exhausted', 'too_many');
+  await db().collection('codeRequests').add({ weddingId, passCode: code, reason, phone, uid: req.auth.uid, status: 'open', createdAt: FieldValue.serverTimestamp() });
+  return { ok: true };
+});
+
+/** The Wedding's code requests, open first then newest. For its admins (the website). */
+export const listCodeRequests = onCall(async (req) => {
+  const { weddingId } = await issuer(req);
+  const snap = await db().collection('codeRequests').where('weddingId', '==', weddingId).get();
+  return snap.docs.map((d) => ({
+    id: d.id, phone: d.get('phone'), passCode: d.get('passCode'), reason: d.get('reason'), status: d.get('status'),
+    createdAt: (d.get('createdAt')?.toMillis?.() as number | undefined) ?? 0, sentCode: d.get('sentCode') ?? null, whatsapp: !!d.get('whatsappSent'),
+  })).sort((a, b) => Number(a.status === 'sent') - Number(b.status === 'sent') || b.createdAt - a.createdAt);
+});
+
+/**
+ * Makes a new personal pass for a request, marks it sent and sends it on WhatsApp from Sceno's number.
+ * Asking again returns the same code (and tries WhatsApp again if it failed). `text` is the message, for the manual links.
+ */
+export const answerCodeRequest = onCall({ secrets: [META_WA_TOKEN, META_WA_PHONE_ID] }, async (req) => {
+  const { weddingId, uid } = await issuer(req);
+  const { requestId } = req.data as { requestId?: unknown };
+  if (typeof requestId !== 'string' || !requestId) throw new HttpsError('invalid-argument', 'no_request');
+  const ref = db().doc(`codeRequests/${requestId}`);
+  const [r, w] = await Promise.all([ref.get(), db().doc(`celebrations/${weddingId}`).get()]);
+  if (r.get('weddingId') !== weddingId) throw new HttpsError('not-found', 'no_request');
+  const phone = r.get('phone') as string;
+  let code = r.get('sentCode') as string | undefined;
+  if (!code) {
+    code = await makePass(weddingId, uid);
+    await ref.update({ status: 'sent', sentCode: code, sentAt: FieldValue.serverTimestamp(), sentBy: uid });
+  }
+  const start = w.get('startsAt')?.toDate?.() as Date | undefined;
+  const end = (w.get('endsAt')?.toDate?.() as Date | undefined) ?? start;
+  const params = newCodeParams(w.get('title')?.en ?? '', start && end ? weddingDates(start, end) : '', code, w.get('joinCode') ?? weddingId);
+  const whatsapp = r.get('whatsappSent') ? true : await sendNewCode(phone, params);
+  if (whatsapp && !r.get('whatsappSent')) await ref.update({ whatsappSent: true });
+  return { code, phone, whatsapp, text: newCodeText(params) };
 });

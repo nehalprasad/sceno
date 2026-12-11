@@ -39,6 +39,7 @@ export const auth = {
     currentUser ??= { id: 'anon1', name: '', phone: '' };
     return { user: currentUser, weddingId: 'c1' };
   },
+  async requestPassCode(passCode: string, phone: string): Promise<void> { void passCode; void phone; await wait(400); },
   async restore(): Promise<User | null> {
     try { const raw = await SecureStore.getItemAsync(SESSION_KEY); currentUser = raw ? JSON.parse(raw) : null; } catch { currentUser = null; }
     return currentUser;

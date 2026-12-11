@@ -32,6 +32,13 @@ export default function Join() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
+  // Set when the code was used by someone else or turned off: the Guest can ask for a new one.
+  const [askFor, setAskFor] = useState('');
+  const [phone, setPhone] = useState('');
+  const [askErr, setAskErr] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [sentTo, setSentTo] = useState('');
+  const phoneNow = useRef(''); // Return can fire before the last keystroke's state lands.
   const autoEntered = useRef(false);
 
   // A scanned Gate pass arrives with go=1: redeem it straight away.
@@ -43,7 +50,7 @@ export default function Join() {
 
   async function enter(passCode = pass) {
     if (passCode.length !== PASS_LENGTH) { setErr(t('join.badPass')); return; }
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setAskFor(''); setSentTo('');
     try {
       const { user, weddingId } = await auth.enterWithPass(passCode);
       setUser(user);
@@ -51,9 +58,27 @@ export default function Join() {
       router.replace((await hasUnseenPatrika(weddingId)) ? '/patrika/play' : '/home');
     } catch (x) {
       const msg = String((x as Error)?.message);
-      setErr(/pass_used/.test(msg) ? t('join.passUsed') : /bad_pass/.test(msg) ? t('join.badPass') : t('common.somethingWrong'));
+      const dead = /pass_used|pass_off/.test(msg);
+      setErr(/pass_used/.test(msg) ? t('join.passUsed') : /pass_off/.test(msg) ? t('join.passOff') : /bad_pass/.test(msg) ? t('join.badPass') : t('common.somethingWrong'));
+      if (dead) setAskFor(passCode);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function ask() {
+    const typed = phoneNow.current || phone;
+    const digits = typed.replace(/[^\d+]/g, '');
+    if (digits.replace('+', '').length < 10) { setAskErr(t('join.askBadPhone')); return; }
+    setAsking(true); setAskErr('');
+    try {
+      await auth.requestPassCode(askFor, digits);
+      setSentTo(typed.trim()); setAskFor(''); setErr('');
+    } catch (x) {
+      const msg = String((x as Error)?.message);
+      setAskErr(/bad_phone/.test(msg) ? t('join.askBadPhone') : /too_many/.test(msg) ? t('join.askTooMany') : /pass_works/.test(msg) ? t('join.askWorks') : t('common.somethingWrong'));
+    } finally {
+      setAsking(false);
     }
   }
 
@@ -103,6 +128,20 @@ export default function Join() {
             />
             {!!err && <Txt size={13} color={colors.danger} accessibilityLiveRegion="polite">{err}</Txt>}
           </View>
+          {!!askFor && (
+            <View style={styles.ask}>
+              <Txt nativeID="askLabel" font="bodySemi" size={16}>{t('join.askTitle')}</Txt>
+              <Txt size={14} color={colors.muted}>{t('join.askBody')}</Txt>
+              <TextInput
+                accessibilityLabelledBy="askLabel" accessibilityHint={t('join.askPhone')} value={phone} onChangeText={(s) => { phoneNow.current = s; setPhone(s); setAskErr(''); }}
+                placeholder={t('join.askPhone')} placeholderTextColor={colors.muted} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber"
+                returnKeyType="send" onSubmitEditing={ask} style={[styles.phone, askErr ? { borderColor: colors.danger, borderWidth: 1.5 } : null]}
+              />
+              {!!askErr && <Txt size={13} color={colors.danger} accessibilityLiveRegion="polite">{askErr}</Txt>}
+              <Button variant="soft" height={48} size={15} label={t('join.askSend')} loading={asking} disabled={asking || !phone.trim()} onPress={ask} />
+            </View>
+          )}
+          {!!sentTo && <Txt size={14} color={colors.ink} accessibilityLiveRegion="polite">{t('join.askSent', { phone: sentTo })}</Txt>}
           <Button label={t('join.enter')} loading={busy} disabled={busy || pass.length !== PASS_LENGTH} onPress={() => enter()} />
           <View style={{ gap: 10 }}>
             <Txt size={13} color={colors.muted} style={{ textAlign: 'center' }}>{t('join.orQr')}</Txt>
@@ -119,6 +158,8 @@ export default function Join() {
 
 const styles = StyleSheet.create({
   hero: { backgroundColor: colors.maroon, paddingHorizontal: 24, paddingBottom: 28, gap: 8 },
+  ask: { gap: 10, padding: 16, borderRadius: radius.field, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.field },
+  phone: { height: 52, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.ivory, paddingHorizontal: 14, fontSize: 18, color: colors.ink },
   qrRow: { flexDirection: 'row', gap: 10 },
   form: { paddingHorizontal: 24, paddingTop: 20, gap: 16 },
   input: {

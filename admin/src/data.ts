@@ -36,6 +36,11 @@ export async function weddingPage(id: string) {
   return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => m.data() as MemberLike) };
 }
 
+/** A Guest asking for a new Pass code because theirs was used by someone else or turned off. */
+export interface CodeRequest { id: string; phone: string; passCode: string; reason: 'used' | 'off'; status: 'open' | 'sent'; createdAt: number; sentCode: string | null; whatsapp: boolean }
+export const listCodeRequests = (weddingId: string) => call<CodeRequest[]>('listCodeRequests', { weddingId });
+/** Makes a new personal code for the request (or returns the one already made). */
+export const answerCodeRequest = (weddingId: string, requestId: string) => call<{ code: string; phone: string; whatsapp: boolean; text: string }>('answerCodeRequest', { weddingId, requestId });
 export const listPasses = (weddingId: string) => call<Passes>('listGatePasses', { weddingId });
 /** Issue more personal codes; with 0, just makes the card code if the Wedding has none. */
 export const issuePasses = (weddingId: string, count: number) => call<{ cardCode: string; codes: string[] }>('issueGatePasses', { weddingId, count });

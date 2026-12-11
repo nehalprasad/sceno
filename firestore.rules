@@ -22,6 +22,7 @@ service cloud.firestore {
     match /invitePreviews/{cid} { allow read: if true; allow write: if false; }
     // Gate passes (Pass code -> Wedding): functions only, so codes cannot be listed or forged.
     match /gatePasses/{code} { allow read, write: if false; }
+    match /codeRequests/{id} { allow read, write: if false; } // requestPassCode / listCodeRequests / answerCodeRequest
 
     // OTP requests: functions only.
     match /otp/{id} { allow read, write: if false; }

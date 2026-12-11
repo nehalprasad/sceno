@@ -463,11 +463,46 @@ async function main() {
       const next = (await rep.call('changeCardCode', { weddingId: W })).data.cardCode;
       if (!next || next === card) throw new Error(next);
       const r = await redeem(g[4], card);
-      if (!r.startsWith('error:bad_pass')) throw new Error(r);
+      if (!r.startsWith('error:pass_off')) throw new Error(r);
       if (await redeem(g[4], next) !== W) throw new Error('new code refused');
       const l = await list(W);
       if (l.card.code !== next || l.card.joined !== 1) throw new Error(JSON.stringify(l.card));
     });
+    let reqCode = '';
+    await expectOk('a Guest with a used or turned-off code asks for a new one, and it reaches the admins', async () => {
+      await g[3].call('requestPassCode', { passCode: personal[0], phone: '98765 43210' });
+      await g[3].call('requestPassCode', { passCode: card, phone: '+919876543210' });
+      const rs = (await rep.call('listCodeRequests', { weddingId: W })).data;
+      const used = rs.find((r) => r.reason === 'used'), off = rs.find((r) => r.reason === 'off');
+      if (rs.length !== 2 || used?.phone !== '9876543210' || off?.phone !== '+919876543210' || rs.some((r) => r.status !== 'open')) throw new Error(JSON.stringify(rs));
+    });
+    await expectOk('a code request with a bad number or unknown code is refused', async () => {
+      const a = await g[3].call('requestPassCode', { passCode: personal[0], phone: '123' }).then(() => 'ok', (e) => e.message);
+      const b = await g[3].call('requestPassCode', { passCode: 'ZZZZZZZZ', phone: '9876543210' }).then(() => 'ok', (e) => e.message);
+      if (!a.startsWith('bad_phone') || !b.startsWith('bad_pass')) throw new Error(`${a} / ${b}`);
+    });
+    await expectOk('a Guest can ask at most 3 times, and not for a code that still works', async () => {
+      const fresh = (await rep.call('issueGatePasses', { weddingId: W, count: 1 })).data.codes[0];
+      const w = await g[3].call('requestPassCode', { passCode: fresh, phone: '9876543210' }).then(() => 'ok', (e) => e.message);
+      await g[3].call('requestPassCode', { passCode: card, phone: '9876543210' });
+      const x = await g[3].call('requestPassCode', { passCode: card, phone: '9876543210' }).then(() => 'ok', (e) => e.message);
+      if (!w.startsWith('pass_works') || !x.startsWith('too_many')) throw new Error(`${w} / ${x}`);
+      const rs = (await rep.call('listCodeRequests', { weddingId: W })).data;
+      if (rs.length !== 3) throw new Error(JSON.stringify(rs));
+    });
+    await expectDenied('a Guest cannot list code requests', () => g[3].call('listCodeRequests', { weddingId: W }));
+    await expectOk('an admin answers a request with a new personal code that lets the Guest in', async () => {
+      const id = (await rep.call('listCodeRequests', { weddingId: W })).data[0].id;
+      const a = (await rep.call('answerCodeRequest', { weddingId: W, requestId: id })).data;
+      const again = (await rep.call('answerCodeRequest', { weddingId: W, requestId: id })).data;
+      reqCode = a.code;
+      if (!/^[A-Z0-9]{8}$/.test(a.code) || again.code !== a.code) throw new Error(JSON.stringify([a, again]));
+      if (a.text !== `Sceno has sent you a wedding invite code for the Tara & Kabir wedding on 11 Dec 2026. Your code: ${a.code}. Open https://sceno.app/${(await adb.doc(`celebrations/${W}`).get()).get("joinCode")}?p=${a.code} or enter it in the Sceno app.` || a.whatsapp !== false) throw new Error(a.text);
+      const r = (await rep.call('listCodeRequests', { weddingId: W })).data.find((x) => x.id === id);
+      if (r.status !== 'sent' || r.sentCode !== a.code) throw new Error(JSON.stringify(r));
+      if (await redeem(g[3], reqCode) !== W) throw new Error('new code refused');
+    });
+    await expectDenied('a client cannot read code requests', () => getDocs(collection(g[3].db, 'codeRequests')));
     await expectOk('the migration makes the oldest pass the card and is safe to re-run', async () => {
       const M = 'legacy-codes';
       await adb.doc(`celebrations/${M}`).set({ kind: 'wedding', title: { en: 'Old' }, stats: { guests: 1 } });
@@ -513,6 +548,7 @@ async function main() {
       const o = await as('patrika-outsider');
       try { await getDoc(published(o.db)); } finally { await deleteApp(o.app); }
     });
+
     console.log('\nPatrika preview and Staff setup (ticket 03)');
     await expectOk('Staff create a Wedding, and a Function keeps its Maps pin', async () => {
       const r = await staff.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: new Date(2026, 11, 20).toISOString(),
@@ -542,7 +578,6 @@ async function main() {
       }
     });
     await expectDenied('no client reads preview tokens directly', () => getDoc(doc(staff.db, `patrikaPreviews/${token}`)));
-
     await deleteApp(staff.app);
   }
 

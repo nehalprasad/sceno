@@ -121,6 +121,11 @@ export const auth = {
     const r = await call<{ passCode: string }, { weddingId: string }>('redeemGatePass')({ passCode });
     return { user: await loadMe(u), weddingId: r.data.weddingId };
   },
+  /** Asks the Wedding's admins for a new Pass code, to be sent to this number. */
+  async requestPassCode(passCode: string, phone: string): Promise<void> {
+    if (!fb().auth.currentUser) await signInAnonymously(fb().auth);
+    await call<{ passCode: string; phone: string }, { ok: boolean }>('requestPassCode')({ passCode, phone });
+  },
   async deleteAccount() { await call('deleteAccount')({}); await auth.signOut(); },
   async signOut() { me = null; await fbSignOut(fb().auth).catch(() => {}); },
 };
