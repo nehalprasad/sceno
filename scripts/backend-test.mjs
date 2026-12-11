@@ -8,7 +8,7 @@ const requireFn = createRequire(new URL('../functions/package.json', import.meta
 const admin = { app: requireFn('firebase-admin/app'), auth: requireFn('firebase-admin/auth'), fs: requireFn('firebase-admin/firestore') };
 import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
-import { setLogLevel, collectionGroup, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, setDoc, serverTimestamp, updateDoc, where, Timestamp } from 'firebase/firestore';
+import { setLogLevel, collectionGroup, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, setDoc, serverTimestamp, updateDoc, where, Timestamp } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { migratePassKinds } from './lib/migratePassKinds.mjs';
 import { connectStorageEmulator, getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -250,8 +250,12 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1500));
     if (!(await adb.doc(`invitePreviews/${newId}`).get()).exists) throw new Error('missing');
   });
-  await expectOk('makes Priya co-admin', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'coadmin' }));
-  await expectDenied('cannot demote the bride (admin)', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/meera`), { role: 'guest' }));
+  // All admins are equal (02cf3b9): 'coadmin' is a legacy value, and nobody can change their own role.
+  await expectOk('makes Priya an admin', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'admin' }));
+  await expectDenied('cannot give the legacy coadmin role', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'coadmin' }));
+  await expectDenied('cannot change his own role', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/nehal`), { role: 'guest' }));
+  await expectDenied('cannot remove himself', () => deleteDoc(doc(nehal.db, `celebrations/${CID}/members/nehal`)));
+  await expectOk('makes Priya a Guest again', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'guest' }));
   await expectOk('deletes then restores a photo; counters follow', async () => {
     const c0 = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
     await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-4`), { state: 'deleted', stateAt: serverTimestamp() });
