@@ -1,5 +1,5 @@
 /** Services for guests, notifications, moderation, uploads and admin. Mock-backed; Firebase swaps in via ./firebase. */
-import { celebrations, MOCK_NOW, photos, subEvents } from './data';
+import { celebrations, MOCK_NOW, photos, reverify, subEvents } from './data';
 import type { SubEventInput, InviteUpdate, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent } from '../types';
 
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms));
@@ -45,7 +45,9 @@ export const moderation = {
       if (i >= 0) { removed[i].photo.hidden = false; removed.splice(i, 1); }
     }
   },
-  async purge(celebrationId: string, ids: string[]) { void celebrationId; await wait(300); for (const id of ids) { const i = removed.findIndex((r) => r.photo.id === id); if (i >= 0) removed.splice(i, 1); } },
+  async purge(celebrationId: string, ids: string[]) { void celebrationId; await wait(300);
+    if (Date.now() - reverify.at > 5 * 60 * 1000) throw new Error('reverify');
+    for (const id of ids) { const i = removed.findIndex((r) => r.photo.id === id); if (i >= 0) removed.splice(i, 1); } },
   async report(celebrationId: string, photoId: string) { void celebrationId; await wait(); void photoId; },
   async pending(celebrationId: string): Promise<Photo[]> { void celebrationId; await wait(); return []; },
   async approve(celebrationId: string, ids: string[]) { void celebrationId; void ids; await wait(); },

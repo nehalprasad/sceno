@@ -1,6 +1,6 @@
 /** Mock backend: in-memory data so the app runs with no Firebase project. */
 import * as SecureStore from 'expo-secure-store';
-import { celebrations, photos, subEvents } from './data';
+import { celebrations, photos, reverify, subEvents } from './data';
 import type { Celebration, OtpChannelResult, WaLoginStart, Photo, SubEvent, User } from '../types';
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
@@ -32,7 +32,7 @@ export const auth = {
   },
   async devVerifyWaLogin(loginId: string, secret: string): Promise<void> { void loginId; void secret; mockWaVerified = true; },
   async startReverify(): Promise<WaLoginStart> { mockWaVerified = false; return auth.startWaLogin('', ''); },
-  async checkReverify(loginId: string, secret: string): Promise<boolean> { void loginId; void secret; return mockWaVerified; },
+  async checkReverify(loginId: string, secret: string): Promise<boolean> { void loginId; void secret; if (mockWaVerified) reverify.at = Date.now(); return mockWaVerified; },
   async enterWithPass(passCode: string): Promise<{ user: User; weddingId: string }> {
     await wait(400);
     if (passCode.trim().toUpperCase() !== 'SCENO234') throw new Error('bad_pass');
