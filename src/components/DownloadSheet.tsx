@@ -22,9 +22,15 @@ export function DownloadSheet({ visible, onClose, cid, eventName, subs, myId }: 
   const running = !!prog && !result;
 
   const subKey = subs.map((s) => s.id).join(',');
+  const loadKey = visible ? `${part}|${subKey}|${myId}` : '';
+  const [prevLoadKey, setPrevLoadKey] = useState(loadKey);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
+    if (loadKey) { setPhotos(null); setResult(null); setProg(null); }
+  }
   useEffect(() => {
     if (!visible) return;
-    let live = true; setPhotos(null); setResult(null); setProg(null);
+    let live = true;
     const list = part === 'all' ? subs : subs.filter((s) => s.id === part);
     Promise.all(list.map((s) => photoService.forSubEvent(s.id))).then((all) => {
       if (!live) return;

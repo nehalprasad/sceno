@@ -15,9 +15,14 @@ export function ReverifyModal({ visible, onVerified, onCancel }: { visible: bool
   const { t } = useLang();
   const [wa, setWa] = useState<WaLoginStart | null>(null);
   const [err, setErr] = useState('');
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) { setWa(null); setErr(''); }
+  }
 
   useEffect(() => {
-    if (!visible) { setWa(null); setErr(''); return; }
+    if (!visible) return;
     auth.startReverify().then(setWa, (e) => setErr(limitText(e, t) ?? t('common.somethingWrong')));
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 

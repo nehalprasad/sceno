@@ -23,6 +23,7 @@ export async function registerForPush(uid: string): Promise<string | null> {
   try {
     if (!Device.isDevice || Platform.OS === 'web') return null;
     if (Platform.OS === 'android') {
+      // eslint-disable-next-line import/namespace -- AndroidImportance is re-exported through `export *`; tsc verifies it
       await Notifications.setNotificationChannelAsync('default', { name: i18n.t('push.channel'), importance: Notifications.AndroidImportance.HIGH });
     }
     let { status } = await Notifications.getPermissionsAsync();

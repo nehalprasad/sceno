@@ -31,15 +31,20 @@ export default function PhotosOfMe() {
   }, [celebrationId]);
 
   const run = useCallback(async (uri: string) => {
-    setRes(null);
     const [c, list] = await Promise.all([events.get(celebrationId), events.subEvents(celebrationId)]);
+    setRes(null);
     const shown = list.filter((s) => c?.published || new Date(s.startsAt) <= now());
     const photos = (await Promise.all(shown.map((s) => photoService.forSubEvent(s.id)))).flat();
     setProg({ done: 0, total: photos.length });
     setRes(await matchFaces(uri, photos, (done, total) => setProg({ done, total })));
     setProg(null);
   }, [celebrationId]);
-  useEffect(() => { if (selfie) run(selfie); }, [selfie, run]);
+  useEffect(() => {
+    if (!selfie) return;
+    let live = true;
+    Promise.resolve().then(() => { if (live) run(selfie); }); // start after the effect, and not for a selfie that already changed
+    return () => { live = false; };
+  }, [selfie, run]);
 
   const choose = async (camera: boolean) => {
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, cameraType: ImagePicker.CameraType.front };

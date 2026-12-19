@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -40,19 +40,18 @@ export default function EditPart() {
   const [busy, setBusy] = useState(false);
 
   // Fill the form once the part (or, for a new one, the event's date) has loaded.
-  const filled = useRef(false);
-  useEffect(() => {
-    if (filled.current) return;
+  const [filled, setFilled] = useState(false);
+  if (!filled) {
     if (s) {
-      filled.current = true;
+      setFilled(true);
       setName(s.name); setDay(new Date(s.startsAt)); setStart(s.timeTbd ? undefined : new Date(s.startsAt)); setEnd(s.endsAt ? new Date(s.endsAt) : undefined);
       setPlace(s.place?.en ?? ''); setDress(s.dress?.en ?? ''); setNote(s.note?.en ?? ''); setPriv(s.private); setAccent(s.accent);
       setMapLink(s.mapLink ?? ''); setCover(s.cover);
     } else if (isNew && c) {
-      filled.current = true;
+      setFilled(true);
       setDay(new Date(c.startsAt));
     }
-  }, [s, c, isNew]);
+  }
 
   async function save() {
     if (!name.trim()) return setErr(t('editEvent.errName'));

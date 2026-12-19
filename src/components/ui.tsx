@@ -196,9 +196,14 @@ export function Center({ children }: { children: ReactNode }) {
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [state, set] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
   const [n, setN] = useState(0);
+  const key = [...deps, n];
+  const [prevKey, setPrevKey] = useState(key);
+  if (key.length !== prevKey.length || key.some((d, i) => !Object.is(d, prevKey[i]))) {
+    setPrevKey(key);
+    set((s) => ({ ...s, loading: true }));
+  }
   useEffect(() => {
     let alive = true;
-    set((s) => ({ ...s, loading: true }));
     fn().then((data) => alive && set({ data, loading: false }), (error) => alive && set({ error, loading: false }));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
