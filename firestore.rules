@@ -24,6 +24,16 @@ service cloud.firestore {
     match /gatePasses/{code} { allow read, write: if false; }
     match /codeRequests/{id} { allow read, write: if false; } // requestPassCode / listCodeRequests / answerCodeRequest
 
+    // Wedding account (functions/src/weddingAccount.ts): the Representative who set the Wedding up and Staff read
+    // its address and how the copying is going. Its photo-by-photo log and the address claims are functions only.
+    match /weddingAccounts/{cid} {
+      allow read: if isStaff() || (signedIn() && get(/databases/$(db)/documents/celebrations/$(cid)).data.representativeId == request.auth.uid);
+      allow write: if false;
+      match /copies/{pid} { allow read, write: if false; }
+    }
+    match /weddingAccountEmails/{local} { allow read, write: if false; }
+    match /devWorkspaceUsers/{email} { allow read, write: if false; } // the emulator's stand-in Workspace
+
     // OTP requests: functions only.
     match /otp/{id} { allow read, write: if false; }
     match /waLogins/{id} { allow read, write: if false; }

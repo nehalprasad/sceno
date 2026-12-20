@@ -585,6 +585,64 @@ async function main() {
     await deleteApp(staff.app);
   }
 
+  console.log('\nWedding account (its own Google account, photos copied to its Drive)');
+  {
+    process.env.FIREBASE_STORAGE_EMULATOR_HOST ??= '127.0.0.1:9198';
+    const bucket = requireFn('firebase-admin/storage').getStorage().bucket('demo-sceno.appspot.com');
+    const until = async (what, fn, ms = 30000) => {
+      for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) { const v = await fn(); if (v) return v; }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    const rep = await as('nehal', { representative: true });
+    const W = (await rep.call('createCelebration', { couple: ['Zoya', 'Arjun'], city: 'Goa', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi'], adminPhones: [] })).data.id;
+    let acct;
+    await expectOk('setting up a Wedding makes its account, named after the Couple, with a Firebase user', async () => {
+      acct = await until('the account', async () => { const s = await adb.doc(`weddingAccounts/${W}`).get(); return s.get('status') === 'ready' && s.data(); });
+      if (!/^zoya\.arjun\d*@weddings\.sceno\.test$/.test(acct.email)) throw new Error(acct.email);
+      const u = await admin.auth.getAuth().getUserByEmail(acct.email);
+      if (u.customClaims?.weddingAccount !== W || u.uid !== acct.uid) throw new Error(JSON.stringify(u.customClaims));
+    });
+    const haldi = (await adb.collection(`celebrations/${W}/subEvents`).get()).docs[0].id;
+    const path = `celebrations/${W}/nehal/acct-p1.jpg`;
+    const jpeg = await requireFn('sharp')({ create: { width: 8, height: 8, channels: 3, background: '#7A1E2C' } }).jpeg().toBuffer();
+    await bucket.file(path).save(jpeg, { contentType: 'image/jpeg' });
+    await adb.doc(`celebrations/${W}/photos/acct-p1`).set({ subEventId: haldi, storagePath: path, url: '', width: 8, height: 8, takenAt: admin.fs.Timestamp.fromDate(new Date('2026-12-10T19:10:00Z')),
+      uploaderId: 'nehal', uploaderName: 'Nehal', tags: [], state: 'visible', private: false });
+    let copy;
+    await expectOk('a new photo is copied into its Drive, in the Function folder, once', async () => {
+      copy = await until('the copy', async () => { const c = await adb.doc(`weddingAccounts/${W}/copies/acct-p1`).get(); return c.get('state') === 'done' && c.data(); });
+      if (!copy.driveFileId.includes('/Haldi/') || !copy.driveFileId.endsWith('2026-12-11 00.40 Nehal acct-p1.jpg')) throw new Error(copy.driveFileId);
+      const [ok] = await bucket.file(copy.driveFileId).exists(); if (!ok) throw new Error('no file in the Drive');
+      if ((await adb.doc(`weddingAccounts/${W}`).get()).get('copied') !== 1) throw new Error('copied count');
+    });
+    await expectOk('deleting the photo in Sceno keeps the copy', async () => {
+      await adb.doc(`celebrations/${W}/photos/acct-p1`).update({ state: 'deleted' });
+      await bucket.file(path).delete();
+      await new Promise((r) => setTimeout(r, 1500));
+      const [ok] = await bucket.file(copy.driveFileId).exists(); if (!ok) throw new Error('copy gone');
+    });
+    await expectOk('the Representative reads the account', () => getDoc(doc(rep.db, `weddingAccounts/${W}`)));
+    await expectDenied('a Guest cannot read it', () => getDoc(doc(priya.db, `weddingAccounts/${W}`)));
+    await expectDenied('nobody reads the address claims', () => getDoc(doc(rep.db, `weddingAccountEmails/zoya.arjun`)));
+    const other = await as('other-rep', { representative: true });
+    await expectDenied('another Representative cannot make its password', () => other.call('newWeddingAccountPassword', { weddingId: W }));
+    await expectOk('the Representative makes a temporary password, returned once and never stored', async () => {
+      const r = (await rep.call('newWeddingAccountPassword', { weddingId: W })).data;
+      if (r.email !== acct.email || !/^[A-Za-z0-9]{14}$/.test(r.password)) throw new Error(JSON.stringify(r));
+      const stored = JSON.stringify((await adb.doc(`weddingAccounts/${W}`).get()).data());
+      if (stored.includes(r.password)) throw new Error('password stored');
+    });
+    await expectOk('a Wedding from before accounts gets one from the website button (Staff)', async () => {
+      const staff = await as('acct-staff', { staff: true });
+      try {
+        const r = (await staff.call('setUpWeddingAccount', { weddingId: CID })).data;
+        const s = await adb.doc(`weddingAccounts/${CID}`).get();
+        if (r.status !== 'ready' || !/^aarav\.meera\d*@/.test(s.get('email'))) throw new Error(JSON.stringify([r, s.data()]));
+      } finally { await deleteApp(staff.app); }
+    });
+    for (const x of [rep, other]) await deleteApp(x.app);
+  }
+
   for (const x of [priya, sunita, stranger, rohan, nehal]) await deleteApp(x.app);
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

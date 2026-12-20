@@ -55,6 +55,46 @@ Ports used: Auth 9098, Firestore 8085, Storage 9198, Functions 5011, UI 4010.
 - Thumbnails for faster grids (Firebase "Resize Images" extension), and push notifications (Expo push tokens).
 - The sceno.app domain with a join page and universal/app links, so invite links and QR codes open the app.
 
+## Wedding accounts (Google Workspace)
+
+Every Wedding a Representative sets up gets its own Google account, named after the Couple (`riya.dev@<your domain>`,
+numbered if taken), and a Firebase Auth user with the same email. Every visible photo is copied into its Google Drive,
+in a `Sceno · Riya & Dev` folder with one folder per Function. The copies stay until the Couple remove them: hiding,
+deleting or purging a photo in Sceno, or deleting the Wedding, never touches them. Code: `functions/src/weddingAccount.ts`.
+
+Locally it works with no setup: the emulator makes `…@weddings.sceno.test` accounts and its "Drive" is the
+`weddingAccountDrive/` folder in the Storage emulator.
+
+For real accounts you need a Google Workspace on a domain Sceno owns. Google doesn't let any program make ordinary
+@gmail.com accounts, so the accounts are Workspace users. **Each one is a paid Workspace licence**
+(Business Starter is per user per month, 30 GB each), for as long as the account is kept.
+
+No key or secret is stored. The functions' own service account signs for a Workspace admin ("domain-wide delegation"):
+
+1. Buy or pick the domain for the accounts (for example `weddings.sceno.in`), sign up for Google Workspace on it, and make
+   an admin user for Sceno to act as (for example `accounts@weddings.sceno.in`) with the **User Management Admin** role.
+2. In Google Cloud for the Firebase project, turn on the **Admin SDK API**, **Google Drive API** and **IAM Service Account Credentials API**.
+3. Find the functions' service account: Cloud Run, any Sceno function, Security tab (usually `<number>-compute@developer.gserviceaccount.com`).
+   Give it the **Service Account Token Creator** role on itself (IAM, Service accounts, that account, Permissions, Grant access).
+4. Copy that service account's **Unique ID** (a long number, on its Details tab).
+5. In the Workspace Admin console: Security, Access and data control, API controls, **Manage domain-wide delegation**, Add new.
+   Client ID: the Unique ID. Scopes:
+   `https://www.googleapis.com/auth/admin.directory.user,https://www.googleapis.com/auth/drive.file`
+6. Add to `functions/.env` (plain settings, not secrets) and deploy the functions:
+   ```
+   WEDDING_ACCOUNT_DOMAIN=weddings.sceno.in
+   WEDDING_ACCOUNT_ADMIN=accounts@weddings.sceno.in
+   # optional: put the accounts in their own organisational unit
+   WEDDING_ACCOUNT_ORG_UNIT=/Weddings
+   ```
+
+Until step 6, new Weddings show "Waiting for Google" on the Representative website; after it, press **Try again** on each.
+Weddings set up before this have a **Make Wedding account** button. If a step fails (a new user's Drive can take a few
+minutes to appear), Sceno tries again every hour for a day, and the card shows the last problem.
+
+The Representative hands the account over with **Make a password for the Couple**: a temporary password shown once and
+never stored. Google asks the Couple to choose their own at first sign-in. Making a new one later replaces theirs.
+
 ## Invite links and the join page (Firebase Hosting)
 
 Invite links and QR codes are `https://sceno.app/<eventId>`. Firebase Hosting (free Spark plan) serves `web/`:

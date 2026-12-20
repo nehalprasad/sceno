@@ -6,6 +6,7 @@
  * Gate pass   issueGatePasses, changeCardCode, listGatePasses, redeemGatePass (gatePass.ts)
  * Photos      onPhotoCreated, onPhotoUpdated (all counters), reportPhoto, purgePhotos, purgeDeleted (daily)
  * Account     deleteAccount
+ * Wedding acct onWeddingCreated, copyPhotoToWeddingAccount, retryWeddingAccounts, setUpWeddingAccount, newWeddingAccountPassword (weddingAccount.ts)
  * Public      onCelebrationWritten -> invitePreviews/{cid} (what the join screen shows before sign-in)
  *
  * Secrets for production (set once, never commit):
@@ -539,3 +540,4 @@ export { translateCelebration, translateSubEvent } from './translate';
 export { onPhotoApproved } from './access';
 export { answerCodeRequest, changeCardCode, issueGatePasses, listCodeRequests, listGatePasses, redeemGatePass, requestPassCode } from './gatePass';
 export { completeBio } from './bio';
+export { onWeddingCreated, copyPhotoToWeddingAccount, retryWeddingAccounts, setUpWeddingAccount, newWeddingAccountPassword } from './weddingAccount';

@@ -3,7 +3,7 @@ import { call, db } from './firebase';
 import type { MemberLike } from './model';
 
 export interface Wedding {
-  id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number;
+  id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number; photos: number;
 }
 export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink: string }
 /** The reusable code on the table card, QR and invite. */
@@ -14,7 +14,7 @@ export interface Passes { card: CardPass | null; personal: PersonalPass[] }
 
 const toWedding = (id: string, d: Record<string, any>): Wedding => ({
   id, title: d.title?.en ?? '', city: d.city?.en ?? '', joinCode: d.joinCode ?? id, representativeId: d.representativeId ?? '',
-  startsAt: (d.startsAt as Timestamp).toDate(), endsAt: (d.endsAt as Timestamp).toDate(), guests: d.stats?.guests ?? 0,
+  startsAt: (d.startsAt as Timestamp).toDate(), endsAt: (d.endsAt as Timestamp).toDate(), guests: d.stats?.guests ?? 0, photos: d.stats?.photos ?? 0,
 });
 
 /** The Weddings this Representative created: their own admin memberships (the query the rules allow), then the Weddings they set up. */
@@ -46,3 +46,19 @@ export const listPasses = (weddingId: string) => call<Passes>('listGatePasses', 
 export const issuePasses = (weddingId: string, count: number) => call<{ cardCode: string; codes: string[] }>('issueGatePasses', { weddingId, count });
 /** Turns the card code and its QR off and returns the new one. */
 export const changeCardCode = (weddingId: string) => call<{ cardCode: string }>('changeCardCode', { weddingId }).then((r) => r.cardCode);
+
+/** The Wedding's own Google account (functions/src/weddingAccount.ts). null: none yet (a Wedding from before them). */
+export interface WeddingAccount {
+  email: string | null; status: 'creating' | 'retrying' | 'ready' | 'not_set_up' | 'failed'; error: string | null;
+  copied: number; needsRetry: boolean; passwordSetAt: Date | null;
+}
+export async function weddingAccount(weddingId: string): Promise<WeddingAccount | null> {
+  const s = await getDoc(doc(db, 'weddingAccounts', weddingId)).catch(() => null);
+  if (!s?.exists()) return null;
+  const d = s.data();
+  return { email: d.email ?? null, status: d.status, error: d.error ?? null, copied: d.copied ?? 0, needsRetry: !!d.needsRetry, passwordSetAt: (d.passwordSetAt as Timestamp | undefined)?.toDate() ?? null };
+}
+/** Makes the account (again), or when it is ready copies any photos not yet in its Drive. */
+export const setUpWeddingAccount = (weddingId: string) => call<{ status: WeddingAccount['status']; copied?: number; failed?: number }>('setUpWeddingAccount', { weddingId });
+/** A temporary password, returned once and never stored. */
+export const newWeddingAccountPassword = (weddingId: string) => call<{ email: string; password: string }>('newWeddingAccountPassword', { weddingId });

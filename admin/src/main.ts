@@ -10,10 +10,10 @@ import 'flatpickr/dist/flatpickr.css';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
-import { answerCodeRequest, changeCardCode, issuePasses, listCodeRequests, listPasses, myWeddings, weddingPage, type CodeRequest, type PersonalPass, type Wedding } from './data';
+import { answerCodeRequest, changeCardCode, issuePasses, listCodeRequests, listPasses, myWeddings, weddingAccount, weddingPage, type CodeRequest, type PersonalPass, type Wedding } from './data';
 import { adminRows, dateRange, dayTime, editForm, isRepresentative, isStaff, STATUS_LABEL, weddingStatus } from './model';
 import { patrikaView } from './patrikaView';
-import { weddingAccountCard } from './weddingAccount';
+import { weddingAccountCard, wireWeddingAccount } from './weddingAccount';
 
 const app = document.getElementById('app')!;
 const who = document.getElementById('who')!;
@@ -209,7 +209,7 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
 // ---------- Wedding page ----------
 async function weddingView(id: string) {
   loading();
-  const [page, passes, requests] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id)]);
+  const [page, passes, requests, account] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id), weddingAccount(id)]);
   if (!page) { show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); return; }
   const { wedding: w, functions, members } = page;
   const st = weddingStatus(w.startsAt, w.endsAt);
@@ -235,7 +235,7 @@ async function weddingView(id: string) {
         ${admins.length ? `<table class="admins"><tbody>${admins.map((a) => `<tr><td class="num">${esc(a.phone)}</td><td>${esc(a.name)}</td><td class="${a.joined ? 'ok' : 'wait'}">${a.joined ? 'Joined' : 'Not yet'}</td></tr>`).join('')}</tbody></table>`
           : '<p class="note">No admins besides you.</p>'}
       </section>
-      ${weddingAccountCard()}
+      ${weddingAccountCard(account, w.photos)}
     </div>
   </div>
   <section class="panel card-panel" aria-labelledby="tc-h">
@@ -263,6 +263,7 @@ async function weddingView(id: string) {
       catch (e) { $('#cerr').textContent = errorText(e); btn.disabled = false; btn.textContent = 'Change card code'; }
     };
   }
+  wireWeddingAccount(app, id, account, () => weddingView(id));
   app.querySelectorAll<HTMLButtonElement>('button[data-copy]').forEach((b) => {
     b.onclick = async () => {
       try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copied'; }

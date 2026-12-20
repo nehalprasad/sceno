@@ -203,3 +203,9 @@ audio { width: 100%; margin: 4px 0 12px; accent-color: var(--maroon); }
 .share .meta { margin: 0; }
 .share-code { font: 600 26px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: 0.14em; margin: 2px 0 4px; }
 .pin { grid-column: 1 / -1; }
+
+/* Wedding account card */
+.acct-email { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; word-break: break-all; }
+.pwbox { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; background: var(--paper); }
+.pwbox p { margin: 6px 0; }
+.pwbox .pw { font-size: 18px; letter-spacing: 0.04em; }

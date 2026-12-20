@@ -44,8 +44,13 @@ firebase deploy --only hosting:admin --project <project>
 Representatives sign in with email and password, so turn on the Email/Password provider in Firebase Auth,
 then make each one with `GCLOUD_PROJECT=<project> node scripts/make-representative.mjs <email>` and set their password in the console.
 
+## Wedding account (decision 03)
+
+Settled 2026-12-20: each Wedding gets its own Google account on Sceno's Workspace domain and every photo is copied
+into its Drive. The card (`src/weddingAccount.ts`) shows the address and how many photos are copied, and makes the
+temporary password the Couple sign in with. Setup: docs/FIREBASE.md, "Wedding accounts".
+
 ## Waiting on decisions
 
-- **03, where photos live:** the "Wedding account" card (`src/weddingAccount.ts`) is shown as Coming soon.
 - **06, roles:** an admin counts as "Joined" once their member record has a Sceno name; nothing records a sign-in yet.
 - **09, onboarding flow:** the steps follow the clean demo; the final flow may reorder them.

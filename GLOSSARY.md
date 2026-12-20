@@ -47,7 +47,7 @@ _Avoid_: Profile
 ## Accounts and access
 
 **Wedding account**:
-The account that holds one Wedding on Sceno.
+The Google account made for one Wedding when a Representative sets it up, named after the Couple. Its Drive keeps a copy of every photo until the Couple remove them.
 _Avoid_: Account (on its own), workspace
 
 **Gate pass**:
