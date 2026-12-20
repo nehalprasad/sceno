@@ -401,7 +401,8 @@ export const onCelebrationWritten = onDocumentWritten('celebrations/{cid}', asyn
   const d = e.data?.after.data();
   if (!d) return void (await ref.delete());
   const subs = await db.collection(`celebrations/${e.params.cid}/subEvents`).count().get();
-  await ref.set({ joinCode: d.joinCode ?? null, title: d.title, city: d.city, venue: d.venue ?? d.city, startsAt: d.startsAt, endsAt: d.endsAt, coverAccent: d.coverAccent ?? '#7A1E2C', subEventCount: subs.data().count, inviteMedia: d.inviteMedia ?? null });
+  // ?? null: a field left out must not stop the preview being written (Firestore refuses undefined).
+  await ref.set({ joinCode: d.joinCode ?? null, title: d.title ?? null, city: d.city ?? null, venue: d.venue ?? d.city ?? null, startsAt: d.startsAt ?? null, endsAt: d.endsAt ?? null, coverAccent: d.coverAccent ?? '#7A1E2C', subEventCount: subs.data().count, inviteMedia: d.inviteMedia ?? null });
 });
 
 export const publishStory = onCall(async (req) => {

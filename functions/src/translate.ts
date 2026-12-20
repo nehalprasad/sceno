@@ -73,15 +73,34 @@ export async function translatePatch(data: Record<string, unknown>, fields: stri
   return patch;
 }
 
+/**
+ * Writes the translations whose source text is still what the doc holds. Translating takes a moment, and an edit made
+ * meanwhile (a Representative fixing the venue right after creating the Wedding) must not be overwritten with
+ * the old text; that edit starts its own round. `sourceOf` maps an output field to the plain field it was made from.
+ */
+export async function applyIfUnchanged(path: string, patch: Record<string, unknown>, sourceOf: Record<string, string> = {}) {
+  const db = getFirestore(); const ref = db.doc(path);
+  await db.runTransaction(async (tx) => {
+    const now = (await tx.get(ref)).data(); if (!now) return;
+    const safe: Record<string, unknown> = {};
+    for (const [key, made] of Object.entries(patch)) {
+      const src = sourceOf[key];
+      const current = src ? (typeof now[src] === 'string' ? (now[src] as string).trim() : '') : ((now[key] as Loc | undefined)?.en?.trim() ?? '');
+      if (current === ((made as Loc | null)?.en ?? '')) safe[key] = made;
+    }
+    if (Object.keys(safe).length) tx.update(ref, safe);
+  });
+}
+
 export const translateCelebration = onDocumentWritten('celebrations/{cid}', async (e) => {
   const d = e.data?.after.data(); if (!d) return;
   const patch = await translatePatch(d, ['city', 'venue'], // title holds people's names: never machine-translated
     { inviteText: 'inviteTextI18n' });
-  if (patch) await getFirestore().doc(e.data!.after.ref.path).update(patch);
+  if (patch) await applyIfUnchanged(e.data!.after.ref.path, patch, { inviteTextI18n: 'inviteText' });
 });
 
 export const translateSubEvent = onDocumentWritten('celebrations/{cid}/subEvents/{sid}', async (e) => {
   const d = e.data?.after.data(); if (!d) return;
   const patch = await translatePatch(d, ['place', 'dress', 'note']);
-  if (patch) await getFirestore().doc(e.data!.after.ref.path).update(patch);
+  if (patch) await applyIfUnchanged(e.data!.after.ref.path, patch);
 });
