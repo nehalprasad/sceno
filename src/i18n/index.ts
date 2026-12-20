@@ -1,3 +1,5 @@
+// i18next's default export is the shared instance, and its own methods (use, changeLanguage) are meant to be called on it.
+/* eslint-disable import/no-named-as-default-member -- see above */
 import i18n from 'i18next';
 import { initReactI18next, useTranslation } from 'react-i18next';
 import { getLocales } from 'expo-localization';
@@ -48,11 +50,8 @@ export const fontsReady = (async () => {
 
 /** Switch language once its fonts are in, so no frame renders in a missing face. */
 export async function setLanguage(next: Lang) {
-  console.log('DBGLANG start', next);
   await loadScriptFonts(next);
-  console.log('DBGLANG fonts', next);
   await i18n.changeLanguage(next);
-  console.log('DBGLANG changed', i18n.language);
   AsyncStorage.setItem(LANG_KEY, next).catch(() => {});
   langListeners.forEach((f) => f(next));
 }

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { Sheet } from '@/components/kit';
 import { Button, Chip, Txt } from '@/components/ui';
 import { useLang } from '@/i18n';
 import { downloadable, DlProgress, DlResult, saveAll } from '@/lib/downloadAll';
 import { Photo, photoService, SubEvent } from '@/services';
 import { colors, radius } from '@/theme';
+
+/** In a browser the photos download as one zip instead of going into a gallery album. */
+const web = Platform.OS === 'web';
 
 /** Download all: pick everything or one part, then a progress bar with Stop. */
 export function DownloadSheet({ visible, onClose, cid, eventName, subs, myId }: {
@@ -53,8 +56,8 @@ export function DownloadSheet({ visible, onClose, cid, eventName, subs, myId }: 
   return (
     <Sheet visible={visible} onClose={running ? () => {} : close}>
       <View style={{ gap: 14 }}>
-        <Txt font="display" size={28} color={colors.maroon} accessibilityRole="header">{t('story.dlTitle')}</Txt>
-        <Txt size={14} color={colors.muted}>{t('story.dlSub', { album })}</Txt>
+        <Txt font="display" size={28} color={colors.maroon} accessibilityRole="header">{t(web ? 'story.dlTitleWeb' : 'story.dlTitle')}</Txt>
+        <Txt size={14} color={colors.muted}>{t(web ? 'story.dlSubWeb' : 'story.dlSub', { album })}</Txt>
         {!prog ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <Chip label={t('story.dlAll')} active={part === 'all'} onPress={() => setPart('all')} />
@@ -65,18 +68,18 @@ export function DownloadSheet({ visible, onClose, cid, eventName, subs, myId }: 
             <View style={{ height: 8, borderRadius: radius.tile, backgroundColor: colors.line, overflow: 'hidden' }}>
               <View style={{ height: 8, width: `${Math.round(pct * 100)}%`, backgroundColor: colors.maroon }} />
             </View>
-            <Txt font="bodySemi" size={14}>{t('story.dlSaving', { done: prog.done, total: prog.total })}</Txt>
+            <Txt font="bodySemi" size={14}>{t(web ? 'story.dlSavingWeb' : 'story.dlSaving', { done: prog.done, total: prog.total })}</Txt>
           </View>
         )}
         {held > 0 && !prog ? <Txt size={13} color={colors.muted}>{t('story.dlHeld', { n: held })}</Txt> : null}
-        {result?.status === 'done' ? <Txt size={14} font="bodySemi">{t('story.dlDone', { saved: result.saved, skipped: result.skipped })}</Txt> : null}
+        {result?.status === 'done' ? <Txt size={14} font="bodySemi">{web ? t('story.dlDoneWeb', { saved: result.saved }) : t('story.dlDone', { saved: result.saved, skipped: result.skipped })}</Txt> : null}
         {result?.status === 'done' && result.failed ? <Txt size={14} color={colors.maroon}>{t('story.dlFailed', { n: result.failed })}</Txt> : null}
-        {result?.status === 'cancelled' ? <Txt size={14}>{t('story.dlStopped')}</Txt> : null}
+        {result?.status === 'cancelled' ? <Txt size={14}>{t(web ? 'story.dlStoppedWeb' : 'story.dlStopped')}</Txt> : null}
         {result?.status === 'denied' ? <Txt size={14} color={colors.maroon}>{t('story.dlDenied')}</Txt> : null}
         {photos && !photos.length && !prog ? <Txt size={14} color={colors.muted}>{t('story.dlNone')}</Txt> : null}
         {running ? <Button label={t('story.dlCancel')} variant="outline" height={48} onPress={() => { stop.current = true; }} />
           : result ? <Button label={t('story.dlClose')} variant="ink" height={48} onPress={close} />
-          : <Button label={t('story.dlStart', { n: photos?.length ?? 0 })} icon="download" variant="ink" height={48} loading={!photos} disabled={!photos?.length} onPress={start} />}
+          : <Button label={t(web ? 'story.dlStartWeb' : 'story.dlStart', { n: photos?.length ?? 0 })} icon="download" variant="ink" height={48} loading={!photos} disabled={!photos?.length} onPress={start} />}
       </View>
     </Sheet>
   );

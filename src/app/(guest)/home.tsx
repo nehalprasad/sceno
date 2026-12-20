@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,21 +8,21 @@ import { useLang } from '@/i18n';
 import { addToCalendar, openDirections, useInCalendar } from '@/lib/actions';
 import { partStatus, dateRange, dayMonth, relativeStart, timeRange, weekday } from '@/lib/dates';
 import { homeOrder } from '@/lib/homeOrder';
-import { initials, useSession } from '@/lib/session';
-import { Toast, useToast } from '@/components/kit';
-import { ShareSheet } from '@/components/ShareSheet';
+import { initials, useCanSavePhotos, useSession } from '@/lib/session';
 import { DownloadSheet } from '@/components/DownloadSheet';
 import { useBioGate } from '@/components/BioSheet';
 import { events, now, photoService, SubEvent, inbox, isAdminRole } from '@/services';
 import { hasUnseenPatrika, loadPublished } from '@/patrika/published';
 import { colors, radius } from '@/theme';
+import { useAppSize } from '@/lib/appSize';
 
-const GRID = 9;
+/** Home shows a taste of each Function; See more opens its time line with the rest. */
+const GRID = 3;
 
 /** One Function: its plan, then its photos as a grid. The live one is filled with its accent. */
 function FunctionSection({ s }: { s: SubEvent }) {
   const { t, l, pn } = useLang();
-  const { width } = useWindowDimensions();
+  const { width } = useAppSize();
   const inCal = useInCalendar(s.id);
   const { data } = useAsync(() => photoService.forSubEvent(s.id), [s.id, s.photoCount]);
   const n = now();
@@ -72,9 +72,9 @@ function FunctionSection({ s }: { s: SubEvent }) {
                 onPress={() => router.push({ pathname: '/photo/[id]', params: { id: p.id } })} />
             ))}
           </View>
-          {s.photoCount > shots.length ? (
-            <Pressable onPress={openAll} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
-              <Txt font="bodySemi" size={14} color={colors.maroon}>{t('home.seeAll')} · {t('common.photos', { count: s.photoCount })}</Txt>
+          {(data?.length ?? 0) > shots.length ? (
+            <Pressable onPress={() => router.push({ pathname: '/timeline/[id]', params: { id: s.id } })} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+              <Txt font="bodySemi" size={14} color={colors.maroon}>{t('home.seeMore')} · {t('common.photos', { count: data?.length ?? 0 })}</Txt>
             </Pressable>
           ) : null}
         </>
@@ -89,12 +89,11 @@ function FunctionSection({ s }: { s: SubEvent }) {
 }
 
 export default function Home() {
-  const [sharing, setSharing] = useState(false);
   const [dl, setDl] = useState(false);
-  const [toast, show] = useToast();
   const { t, l } = useLang();
   const insets = useSafeAreaInsets();
   const { user, celebrationId } = useSession();
+  const canSave = useCanSavePhotos();
   const { withBio, sheet: bioSheet } = useBioGate(celebrationId);
   const { data: c, reload: reloadC } = useAsync(() => events.get(celebrationId), [celebrationId]);
   const { data: subs, reload: reloadSubs } = useAsync(() => events.subEvents(celebrationId), [celebrationId]);
@@ -130,7 +129,7 @@ export default function Home() {
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             {published ? <RoundButton icon="sparkle" label={t('patrika.replay')} onPress={() => router.push({ pathname: '/patrika/play', params: { replay: '1' } })} /> : null}
-            <RoundButton icon="share" label={t('invite.shareEvent')} onPress={() => setSharing(true)} />
+            <RoundButton icon="timeline" label={t('home.timeline')} onPress={() => router.push('/timeline')} />
             <RoundButton label={t('home.notifications', { count: UNREAD })} onPress={() => router.push('/notifications')}>
               <Icon name="bell" />
               {UNREAD ? <View style={styles.badge}><Txt font="bodyBold" size={11} color={colors.ivory} style={{ lineHeight: 14 }}>{UNREAD}</Txt></View> : null}
@@ -151,7 +150,7 @@ export default function Home() {
         {ordered.map((s) => <FunctionSection key={s.id} s={s} />)}
         {hasPhotos ? (
           <View style={styles.more}>
-            <Button label={t('story.downloadAll')} height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => withBio(() => setDl(true))} />
+            {canSave ? <Button label={t('story.downloadAll')} height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => withBio(() => setDl(true))} /> : null}
             <Button label={t('story.photosOfMe')} variant="quiet" height={44} size={14} style={{ paddingHorizontal: 18 }} onPress={() => router.push('/photos-of-me')} />
           </View>
         ) : null}
@@ -163,10 +162,8 @@ export default function Home() {
         <Txt font="bodySemi" size={15} color={colors.ivory}>{t('common.uploadPhotos')}</Txt>
       </Pressable>
 
-      {c ? <ShareSheet c={c} visible={sharing} onClose={() => setSharing(false)} onToast={show} /> : null}
       {bioSheet}
       <DownloadSheet visible={dl} onClose={() => setDl(false)} cid={celebrationId} eventName={c ? c.title.en : ''} subs={ordered} myId={user?.id} />
-      <Toast text={toast} />
     </>
   );
 }

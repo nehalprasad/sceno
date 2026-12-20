@@ -276,5 +276,5 @@ const styles = StyleSheet.create({
 });
 
 export const Floral: PatrikaTemplate = {
-  meta: templateMeta('floral'), Backdrop, Content, ground: floral.ground, chrome: { ink: floral.ink, surface: '#FFF8F8' },
+  meta: templateMeta('floral'), Backdrop, Content, ground: floral.ground, chrome: { ink: floral.ink, surface: '#FFF8F8' }, statusBar: 'dark',
 };

@@ -1,5 +1,4 @@
-import { createContext, ReactNode, useCallback, useEffect, useState } from 'react';
-import { useContext } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth, events, settings, User } from '@/services';
 import i18n, { onLanguageChange } from '@/i18n';
@@ -82,6 +81,14 @@ export function useSession() {
   const s = useContext(Ctx);
   if (!s) throw new Error('useSession outside SessionProvider');
   return s;
+}
+
+/**
+ * Downloading and sharing photos are for people who signed in with their phone. A Guest who came in with a Pass code
+ * is signed in anonymously and has no phone number: they can look at photos, but not save or send them on.
+ */
+export function useCanSavePhotos() {
+  return !!useSession().user?.phone;
 }
 
 export const initials = (name: string) =>

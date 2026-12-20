@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Button, Center, Chip, LangToggle, PhotoTile, Txt, useAsync } from '@/components/ui';
@@ -8,6 +8,7 @@ import { dayMonth, hhmm, timeRangeWords } from '@/lib/dates';
 import { events, Photo, photoService, PhotoTag } from '@/services';
 import { colors, radius } from '@/theme';
 import { PartCover } from '@/components/PartCover';
+import { useAppSize } from '@/lib/appSize';
 
 const FILTERS: ('all' | PhotoTag)[] = ['all', 'rituals', 'candid', 'family'];
 const SLOT = 30 * 60000;
@@ -16,7 +17,7 @@ export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, l, pn } = useLang();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useAppSize();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const { data: s } = useAsync(() => events.subEvent(id!), [id]);
   const { data: photos } = useAsync(() => photoService.forSubEvent(id!), [id]);
@@ -28,7 +29,7 @@ export default function EventScreen() {
       if (filter !== 'all' && !p.tags.includes(filter)) continue;
       const slot = Math.floor(new Date(p.takenAt).getTime() / SLOT) * SLOT;
       const g = out.find((x) => x.start === slot);
-      g ? g.items.push(p) : out.push({ start: slot, items: [p] });
+      if (g) g.items.push(p); else out.push({ start: slot, items: [p] });
     }
     return out;
   }, [photos, filter]);

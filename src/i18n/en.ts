@@ -2,6 +2,7 @@ const en = {
   parts: { weddingDay: 'Wedding day', roka: 'Roka', sagai: 'Sagai', tilak: 'Tilak', ganeshPuja: 'Ganesh Puja', mataKiChowki: 'Mata ki Chowki', chooda: 'Chooda', haldi: 'Haldi', mehendi: 'Mehendi', sangeet: 'Sangeet', cocktail: 'Cocktail', baraat: 'Baraat', jaimala: 'Jaimala', pheras: 'Pheras', vidaai: 'Vidaai', reception: 'Reception', grihPravesh: 'Grih Pravesh' },
   common: {
     back: 'Back',
+    ok: 'OK',
     photos_one: '{{count}} photo',
     photos_other: '{{count}} photos',
     liveNow: 'Live now',
@@ -108,6 +109,10 @@ const en = {
     upNext: 'Up next',
     happeningNow: 'Happening now',
     seeAll: 'See all',
+    timeline: 'Photo timeline',
+    timelineHint: 'Tap a Function to see its photos by time',
+    timelineScroll: 'Scroll sideways through the day · tap a time to see all its photos',
+    seeMore: 'See more',
     noPhotosYet: 'No photos yet. Be the first to add some.',
   },
   itinerary: {

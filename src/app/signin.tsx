@@ -1,7 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Txt } from '@/components/ui';
 import { SignInForm } from '@/components/SignInForm';
-import { BackButton } from '@/components/ui';
+import { BackButton, Txt } from '@/components/ui';
 import { View } from 'react-native';
 import { useLang } from '@/i18n';
 import { colors } from '@/theme';

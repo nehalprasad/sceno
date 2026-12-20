@@ -5,7 +5,7 @@ import { Page, Sheet, Tabs2, Toast, TopBar, useToast } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { events, Guest, isAdminRole, people } from '@/services';
-import { colors, fonts, fontsFor, radius } from '@/theme';
+import { colors, fontsFor, radius } from '@/theme';
 
 export default function Guests() {
   const { t, lang, pn } = useLang();

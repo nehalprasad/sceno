@@ -1,7 +1,14 @@
 /** Mock backend: in-memory data so the app runs with no Firebase project. */
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { celebrations, photos, reverify, subEvents } from './data';
 import type { Celebration, OtpChannelResult, WaLoginStart, Photo, SubEvent, User } from '../types';
+
+// The demo session: Secure Store on phones; browsers have no Secure Store, so web keeps it in local storage.
+const store = Platform.OS === 'web'
+  ? { get: (k: string) => AsyncStorage.getItem(k), set: (k: string, v: string) => AsyncStorage.setItem(k, v), del: (k: string) => AsyncStorage.removeItem(k) }
+  : { get: (k: string) => SecureStore.getItemAsync(k), set: (k: string, v: string) => SecureStore.setItemAsync(k, v), del: (k: string) => SecureStore.deleteItemAsync(k) };
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 const SESSION_KEY = 'session.v1';
@@ -17,7 +24,7 @@ export const auth = {
     if (!/^\d{6}$/.test(code) || !requestId) throw new Error('bad_code');
     await wait(600);
     currentUser = { id: 'u1', name, phone };
-    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(currentUser)).catch(() => {});
+    await store.set(SESSION_KEY, JSON.stringify(currentUser)).catch(() => {});
     return currentUser;
   },
   async startWaLogin(phone: string, name: string): Promise<WaLoginStart> {
@@ -41,17 +48,17 @@ export const auth = {
   },
   async requestPassCode(passCode: string, phone: string): Promise<void> { void passCode; void phone; await wait(400); },
   async restore(): Promise<User | null> {
-    try { const raw = await SecureStore.getItemAsync(SESSION_KEY); currentUser = raw ? JSON.parse(raw) : null; } catch { currentUser = null; }
+    try { const raw = await store.get(SESSION_KEY); currentUser = raw ? JSON.parse(raw) : null; } catch { currentUser = null; }
     return currentUser;
   },
   async updateProfile(patch: { name?: string; avatarUri?: string }): Promise<User | null> {
     if (!currentUser) return null;
     currentUser = { ...currentUser, ...(patch.name ? { name: patch.name } : {}), ...(patch.avatarUri ? { avatar: patch.avatarUri } : {}) };
-    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(currentUser)).catch(() => {});
+    await store.set(SESSION_KEY, JSON.stringify(currentUser)).catch(() => {});
     return currentUser;
   },
   async deleteAccount() { await auth.signOut(); },
-  async signOut() { currentUser = null; await SecureStore.deleteItemAsync(SESSION_KEY).catch(() => {}); },
+  async signOut() { currentUser = null; await store.del(SESSION_KEY).catch(() => {}); },
 };
 
 export const events = {

@@ -35,7 +35,7 @@ export default function Upload() {
       const first = q.firstSubEventId;
       clearDone();
       show(t('upload.done'));
-      if (first) (router.canGoBack() ? router.back() : router.replace('/home')); // back to Home, where each Function shows its new photos
+      if (first) { if (router.canGoBack()) router.back(); else router.replace('/home'); } // back to Home, where each Function shows its new photos
     }
   }, [active, q.doneThisRun, q.firstSubEventId, show, t]);
 

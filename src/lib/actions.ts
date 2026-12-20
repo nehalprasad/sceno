@@ -4,6 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Tfn as TFunction } from '@/i18n';
 import * as Calendar from 'expo-calendar/legacy';
 import { OPEN_ENDED_MS } from '@/lib/dates';
+import { icsEvent } from '@/lib/ics';
+import { fileName, saveBlob } from '@/lib/webFiles';
 import { partName } from '@/i18n';
 import type { SubEvent } from '@/services';
 
@@ -12,8 +14,10 @@ export function openDirections(s: Pick<SubEvent, 'mapLink' | 'mapsQuery' | 'plac
   // A pasted Google/Apple Maps link opens as is; anything else is treated as search text.
   if (link && /^https?:\/\//i.test(link)) { Linking.openURL(link).catch(() => {}); return; }
   const q = encodeURIComponent(link || s.mapsQuery || s.place.en);
+  const google = `https://www.google.com/maps/search/?api=1&query=${q}`;
+  if (Platform.OS === 'web') { Linking.openURL(google).catch(() => {}); return; }
   const url = Platform.OS === 'ios' ? `http://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`;
-  Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`));
+  Linking.openURL(url).catch(() => Linking.openURL(google));
 }
 
 // Parts this phone has already put in its calendar (kept across launches).
@@ -44,6 +48,15 @@ export async function addToCalendar(t: TFunction, s: SubEvent) {
   const allDay = !!s.timeTbd;
   if (allDay) { start.setHours(0, 0, 0, 0); end = new Date(start); end.setDate(end.getDate() + 1); }
   const notes = [s.dress?.en ? t('common.wear', { dress: s.dress.en }) : '', s.note?.en ?? '', s.mapLink ?? ''].filter(Boolean).join('\n');
+  if (Platform.OS === 'web') {
+    // A browser can't reach the calendar, so it downloads an .ics file that any calendar app opens.
+    try {
+      const ics = icsEvent({ id: s.id, title: partName(t, s.name), start, end, allDay, location: s.place.en || undefined, notes: notes || undefined });
+      saveBlob(new Blob([ics], { type: 'text/calendar' }), fileName(partName(t, s.name), 'ics'));
+      markAdded(s.id);
+    } catch { Alert.alert(t('common.somethingWrong')); }
+    return;
+  }
   try {
     const r = await Calendar.createEventInCalendarAsync({
       title: partName(t, s.name), startDate: start, endDate: end, allDay,

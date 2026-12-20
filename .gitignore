@@ -46,3 +46,6 @@ functions/lib
 .emulator-data
 functions/.secret.local
 *.log
+
+# Skia for web: copied from node_modules by the postinstall script
+public/canvaskit.wasm

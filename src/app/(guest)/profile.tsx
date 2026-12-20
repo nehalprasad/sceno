@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, Icon, LangSheet, PhotoTile, Txt, useAsync } from '@/components/ui';
-import { Group, Page, Row, TopBar } from '@/components/kit';
+import { Group, Page, Row, Sheet, TopBar } from '@/components/kit';
 import { langName, useLang } from '@/i18n';
 import { initials, useSession } from '@/lib/session';
 import { auth, events, settings, uploads } from '@/services';
@@ -17,11 +17,19 @@ export default function Profile() {
   const { data: mine } = useAsync(() => uploads.mine(celebrationId, user?.id ?? ''), [user?.id]);
   const { data: evs } = useAsync(() => events.listMine(), []);
   const { data: prefs, reload } = useAsync(() => settings.get(), []);
+  const [nameDraft, setNameDraft] = useState<string | null>(null); // null: the name sheet is closed
   if (!user) return null;
   const set = async (k: 'waUpdates' | 'findMe', v: boolean) => { await settings.set({ [k]: v }); reload(); };
 
-  function editName() {
-    Alert.prompt(t('profile.namePrompt'), undefined, async (v) => { if (v?.trim()) { setUser({ ...user!, name: v.trim() }); const u = await auth.updateProfile({ name: v.trim() }); if (u) setUser(u); } }, 'plain-text', user!.name);
+  // A sheet rather than Alert.prompt, which exists only on iOS: Android and web got nothing.
+  function editName() { setNameDraft(user!.name); }
+  async function saveName() {
+    const v = nameDraft?.trim();
+    setNameDraft(null);
+    if (!v || v === user!.name) return;
+    setUser({ ...user!, name: v });
+    const u = await auth.updateProfile({ name: v }).catch(() => null);
+    if (u) setUser(u);
   }
   async function pickAvatar() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
@@ -105,11 +113,18 @@ export default function Profile() {
           <Txt font="bodyMedium" size={14} color={colors.danger}>{t('profile.deleteAcct')}</Txt>
         </Pressable>
       </ScrollView>
+      <Sheet visible={nameDraft !== null} onClose={() => setNameDraft(null)}>
+        <Txt font="display" size={28} color={colors.maroon} accessibilityRole="header" nativeID="nameSheet">{t('profile.editName')}</Txt>
+        <TextInput accessibilityLabelledBy="nameSheet" value={nameDraft ?? ''} onChangeText={setNameDraft} placeholder={t('profile.namePrompt')}
+          placeholderTextColor={colors.muted} autoFocus autoComplete="name" textContentType="name" returnKeyType="done" onSubmitEditing={saveName} style={styles.input} />
+        <Button label={t('common.save')} icon="check" variant="ink" height={48} disabled={!nameDraft?.trim()} onPress={saveName} />
+      </Sheet>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  input: { height: 52, borderRadius: radius.field, borderWidth: 1, borderColor: colors.field, backgroundColor: colors.paper, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
   chip: { height: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.paper, justifyContent: 'center' },
   editPill: { height: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' },

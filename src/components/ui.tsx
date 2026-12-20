@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState, useCallback } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
+  ActivityIndicator, Modal, Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
 } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Image } from 'expo-image';
@@ -23,7 +23,7 @@ export function Txt({ font: role = 'body', latin, size = 15, color = colors.ink,
 }
 
 // ---------- Icons (lucide geometry, one 2px stroke) ----------
-export type IconName = 'back' | 'bell' | 'pin' | 'calendar' | 'lock' | 'upload' | 'close' | 'check' | 'camera' | 'share' | 'download' | 'trash' | 'eye-off' | 'chevron' | 'home' | 'list' | 'images' | 'user' | 'settings' | 'plus' | 'search' | 'more' | 'users' | 'qr' | 'link' | 'copy' | 'flag' | 'restore' | 'globe' | 'message' | 'sparkle' | 'logout' | 'edit' | 'clock';
+export type IconName = 'back' | 'bell' | 'pin' | 'calendar' | 'lock' | 'upload' | 'close' | 'check' | 'camera' | 'share' | 'download' | 'trash' | 'eye-off' | 'chevron' | 'home' | 'list' | 'images' | 'user' | 'settings' | 'plus' | 'search' | 'more' | 'users' | 'qr' | 'link' | 'copy' | 'flag' | 'restore' | 'globe' | 'message' | 'sparkle' | 'logout' | 'edit' | 'clock' | 'timeline';
 export function Icon({ name, size = 20, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
   const p = { stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   const body: Record<IconName, ReactNode> = {
@@ -59,6 +59,7 @@ export function Icon({ name, size = 20, color = colors.ink }: { name: IconName; 
     sparkle: <Path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z" {...p} />,
     logout: <><Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" {...p} /></>,
     clock: <><Circle cx={12} cy={12} r={10} {...p} /><Path d="M12 6v6l4 2" {...p} /></>,
+    timeline: <><Path d="M5 3v18M5 7h5M5 17h5" {...p} /><Rect x={12} y={4} width={8} height={6} rx={1.5} {...p} /><Rect x={12} y={14} width={8} height={6} rx={1.5} {...p} /></>,
     edit: <><Path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" {...p} /></>,
     'eye-off': <><Path d="M9.9 4.2A10 10 0 0 1 22 12a13 13 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6" {...p} /><Path d="m2 2 20 20" {...p} /></>,
   };
@@ -174,7 +175,8 @@ export function LangToggle({ onDark }: { onDark?: boolean }) {
 /** Photos are shown whole: `contain` on a tinted mat, never cropped. */
 export function PhotoTile({ uri, accent, style, label, onPress }: { uri: string; accent: string; style?: StyleProp<ViewStyle>; label?: string; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole={onPress ? 'imagebutton' : 'image'} accessibilityLabel={label} onPress={onPress}
+    // React Native Web has no 'imagebutton' role: there the tile would be neither focusable nor announced as a button.
+    <Pressable accessibilityRole={onPress ? (Platform.OS === 'web' ? 'button' : 'imagebutton') : 'image'} accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [{ backgroundColor: tintOf(accent), overflow: 'hidden' }, style, pressed && { opacity: 0.85 }]}>
       <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={180} recyclingKey={uri} />
     </Pressable>

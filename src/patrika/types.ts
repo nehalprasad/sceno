@@ -33,4 +33,6 @@ export interface PatrikaTemplate {
   ground: string;
   /** Colours for the engine's own controls (the mute button). */
   chrome: { ink: string; surface: string };
+  /** Phone status bar text over `ground`: 'light' on a dark ground, 'dark' on a light one. */
+  statusBar: 'light' | 'dark';
 }

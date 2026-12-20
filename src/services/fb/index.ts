@@ -21,7 +21,7 @@ import { httpsCallable } from 'firebase/functions';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import { onAuthStateChanged, signInAnonymously, signInWithCustomToken, signOut as fbSignOut } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fb } from '../firebase';
+import { emuUrl, fb } from '../firebase';
 import type {
   SubEventInput, InviteUpdate, InviteMedia, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, OtpChannelResult, WaLoginStart, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent, User,
 } from '../types';
@@ -40,7 +40,7 @@ let me: User | null = null;
 async function loadMe(u: { uid: string; phoneNumber?: string | null }): Promise<User> {
   const snap = await getDoc(doc(fb().db, 'users', u.uid));
   const d = snap.data() ?? {};
-  me = { id: u.uid, name: d.name ?? '', phone: d.phone ?? u.phoneNumber ?? '', avatar: d.avatarUrl };
+  me = { id: u.uid, name: d.name ?? '', phone: d.phone ?? u.phoneNumber ?? '', avatar: emuUrl(d.avatarUrl) };
   return me;
 }
 
@@ -135,7 +135,7 @@ function toCelebration(id: string, d: Record<string, any>, role: Role): Celebrat
   return {
     id, title: d.title, city: d.city, venue: d.venue ?? d.city, startsAt: iso(d.startsAt), endsAt: iso(d.endsAt),
     coverAccent: d.coverAccent ?? '#7A1E2C', joinCode: d.joinCode ?? undefined, myRole: role, kind: d.kind, published: !!d.published, subEventCount: d.subEventCount, guestCount: d.stats?.guests,
-    inviteMedia: d.inviteMedia ?? undefined, holdUploads: d.holdUploads === true, inviteText: d.inviteText ?? undefined, inviteTextI18n: d.inviteTextI18n?.en === d.inviteText ? d.inviteTextI18n : undefined,
+    inviteMedia: d.inviteMedia ? { ...d.inviteMedia, url: emuUrl(d.inviteMedia.url) } : undefined, holdUploads: d.holdUploads === true, inviteText: d.inviteText ?? undefined, inviteTextI18n: d.inviteTextI18n?.en === d.inviteText ? d.inviteTextI18n : undefined,
   };
 }
 async function myRole(cid: string): Promise<Role> {
@@ -147,7 +147,7 @@ function toSub(cid: string, id: string, d: Record<string, any>): SubEvent {
   where_.set(id, cid);
   return {
     id, celebrationId: cid, name: d.name, startsAt: iso(d.startsAt), endsAt: d.endsAt ? iso(d.endsAt) : undefined,
-    place: d.place, dress: d.dress ?? undefined, note: d.note ?? undefined, accent: d.accent ?? '#F2C14E', private: !!d.private, mapsQuery: d.mapsQuery, mapLink: d.mapLink ?? undefined, cover: d.cover ?? undefined,
+    place: d.place, dress: d.dress ?? undefined, note: d.note ?? undefined, accent: d.accent ?? '#F2C14E', private: !!d.private, mapsQuery: d.mapsQuery, mapLink: d.mapLink ?? undefined, cover: d.cover ? { ...d.cover, url: emuUrl(d.cover.url) } : undefined,
     photoCount: d.photoCount ?? 0, guestCount: d.guestCount ?? 0, timeTbd: !!d.timeTbd,
   };
 }
@@ -211,9 +211,9 @@ export const events = {
 function toPhoto(cid: string, id: string, d: Record<string, any>): Photo {
   where_.set(id, cid);
   return {
-    id, subEventId: d.subEventId, uri: d.url, width: d.width ?? 1000, height: d.height ?? 1000, takenAt: iso(d.takenAt),
+    id, subEventId: d.subEventId, uri: emuUrl(d.url), width: d.width ?? 1000, height: d.height ?? 1000, takenAt: iso(d.takenAt),
     uploadedBy: { id: d.uploaderId, name: d.uploaderName ?? '' }, tags: d.tags ?? [], hidden: d.state !== 'visible', noDownload: d.noDownload === true,
-    thumb: d.thumbUrl ?? undefined, medium: d.mediumUrl ?? undefined,
+    thumb: emuUrl(d.thumbUrl) ?? undefined, medium: emuUrl(d.mediumUrl) ?? undefined,
   };
 }
 /** Bio (GLOSSARY.md): downloads need one. Mirrors canDownload in storage.rules. */
@@ -258,7 +258,12 @@ export const uploads = {
     const col = collection(fb().db, 'celebrations', celebrationId, 'photos');
     const pref = opts?.id ? doc(col, opts.id) : doc(col);
     // Retries reuse the same id, so a photo that already landed is never written twice.
-    if (opts?.id) { const prev = await getDoc(pref); if (prev.exists()) return toPhoto(celebrationId, pref.id, prev.data()); }
+    // The photos read rule reads resource.data, so a get on an id that hasn't landed yet is refused rather than
+    // empty. Your own photo docs are always readable, so a refusal here means it isn't there yet.
+    if (opts?.id) {
+      const prev = await getDoc(pref).catch((e: { code?: string }) => { if (e?.code === 'permission-denied') return null; throw e; });
+      if (prev?.exists()) return toPhoto(celebrationId, pref.id, prev.data());
+    }
     const [sub, cel, role] = await Promise.all([
       getDoc(doc(fb().db, 'celebrations', celebrationId, 'subEvents', subEventId)),
       getDoc(doc(fb().db, 'celebrations', celebrationId)), myRole(celebrationId)]);

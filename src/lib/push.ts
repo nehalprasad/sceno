@@ -10,7 +10,6 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { arrayUnion, doc, setDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import i18n from '@/i18n';
 import { fb } from '@/services/firebase';
 import { firebaseEnabled } from '@/services';
@@ -55,10 +54,4 @@ export function usePush(uid: string | null | undefined) {
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, []);
-}
-
-/** After an upload batch: server writes the "your N uploads are done" notice and push. Best-effort. */
-export async function reportUploadsDone(celebrationId: string, count: number) {
-  if (!firebaseEnabled || !count) return;
-  await httpsCallable(fb().fns, 'uploadsDone')({ celebrationId, count }).catch(() => {});
 }
