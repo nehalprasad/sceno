@@ -69,7 +69,9 @@ For real accounts you need a Google Workspace on a domain Sceno owns. Google doe
 @gmail.com accounts, so the accounts are Workspace users. **Each one is a paid Workspace licence**
 (Business Starter is per user per month, 30 GB each), for as long as the account is kept.
 
-No key or secret is stored. The functions' own service account signs for a Workspace admin ("domain-wide delegation"):
+No key or secret is stored. The functions' own service account signs for a Workspace admin ("domain-wide delegation").
+**Run `bash scripts/setup-wedding-accounts.sh`**: it walks you through these steps, opens each page, does the Google Cloud
+ones itself when `gcloud` is installed, writes `functions/.env` and deploys. By hand:
 
 1. Buy or pick the domain for the accounts (for example `weddings.sceno.in`), sign up for Google Workspace on it, and make
    an admin user for Sceno to act as (for example `accounts@weddings.sceno.in`) with the **User Management Admin** role.
