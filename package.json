@@ -73,6 +73,7 @@
     "start:emu:demo": "EXPO_PUBLIC_USE_EMULATOR=1 EXPO_PUBLIC_FIREBASE_API_KEY=demo-key EXPO_PUBLIC_FIREBASE_PROJECT_ID=demo-sceno EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-sceno.appspot.com EXPO_PUBLIC_FIREBASE_APP_ID=demo EXPO_PUBLIC_DEMO_NOW=2026-12-13T11:00:00 expo start",
     "deploy": "firebase deploy --only firestore,storage,functions",
     "test:backend": "node scripts/backend-test.mjs",
+    "test:backend:clean": "npm --prefix functions run build && PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH firebase emulators:exec -c firebase.test.json --project demo-sceno --only auth,firestore,functions,storage \"npm run seed && FUNCTIONS_EMULATOR_PORT=5111 node scripts/backend-test.mjs\"",
     "lint": "expo lint"
   },
   "private": true

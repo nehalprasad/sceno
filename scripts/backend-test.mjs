@@ -1,7 +1,8 @@
 /**
  * End-to-end backend checks against the local emulator, signing in as real seeded people
- * through the same client SDK the app uses. Run after `npm run emulators` and `npm run seed`:
- *   npm run test:backend
+ * through the same client SDK the app uses. Two ways to run:
+ *   npm run test:backend:clean   starts fresh emulators on other ports, seeds them, tests, shuts them down (nothing else needed)
+ *   npm run test:backend         against your running emulators (`npm run emulators`, then `npm run seed`)
  */
 import { createRequire } from 'node:module';
 const requireFn = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -13,8 +14,20 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { migratePassKinds } from './lib/migratePassKinds.mjs';
 import { connectStorageEmulator, getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
+// Ports: your running emulators by default; `npm run test:backend:clean` starts its own on other ports (firebase.test.json).
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8085';
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9098';
+process.env.FIREBASE_STORAGE_EMULATOR_HOST ??= '127.0.0.1:9198';
+const port = (host) => Number(host.split(':').pop());
+const PORTS = { firestore: port(process.env.FIRESTORE_EMULATOR_HOST), auth: port(process.env.FIREBASE_AUTH_EMULATOR_HOST),
+  storage: port(process.env.FIREBASE_STORAGE_EMULATOR_HOST), functions: Number(process.env.FUNCTIONS_EMULATOR_PORT ?? 5011) };
+/** Waits for what a trigger does (counters, previews) instead of sleeping a fixed time and hoping. */
+async function until(what, fn, ms = 20000) {
+  for (const end = Date.now() + ms; ; await new Promise((r) => setTimeout(r, 300))) {
+    const v = await fn(); if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+  }
+}
 const projectId = 'demo-sceno';
 admin.app.initializeApp({ projectId });
 const adb = admin.fs.getFirestore();
@@ -34,10 +47,10 @@ async function expectDenied(name, fn) {
 let n = 0;
 async function as(uid, claims) {
   const app = initializeApp({ apiKey: 'demo-key', projectId, storageBucket: 'demo-sceno.appspot.com' }, `t${n++}`);
-  const auth = getAuth(app); connectAuthEmulator(auth, 'http://127.0.0.1:9098', { disableWarnings: true });
-  const db = getFirestore(app); connectFirestoreEmulator(db, '127.0.0.1', 8085);
-  const fns = getFunctions(app, 'asia-south1'); connectFunctionsEmulator(fns, '127.0.0.1', 5011);
-  const st = getStorage(app); connectStorageEmulator(st, '127.0.0.1', 9198);
+  const auth = getAuth(app); connectAuthEmulator(auth, `http://127.0.0.1:${PORTS.auth}`, { disableWarnings: true });
+  const db = getFirestore(app); connectFirestoreEmulator(db, '127.0.0.1', PORTS.firestore);
+  const fns = getFunctions(app, 'asia-south1'); connectFunctionsEmulator(fns, '127.0.0.1', PORTS.functions);
+  const st = getStorage(app); connectStorageEmulator(st, '127.0.0.1', PORTS.storage);
   if (uid) await signInWithCustomToken(auth, await admin.auth.getAuth().createCustomToken(uid, claims));
   return { app, db, fns, st, call: (name, data) => httpsCallable(fns, name)(data) };
 }
@@ -113,9 +126,8 @@ async function main() {
     await uploadBytes(ref(rohan.st, path), bytes, { contentType: 'image/jpeg' });
     const url = await getDownloadURL(ref(rohan.st, path));
     await setDoc(pref, { subEventId: 'haldi', url, storagePath: path, width: 1, height: 1, takenAt: Timestamp.now(), uploaderId: 'rohan', uploaderName: 'Rohan', tags: [], state: 'visible', private: false, createdAt: serverTimestamp() });
-    await new Promise((r) => setTimeout(r, 2500));
-    const after = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
-    if (after !== before + 1) throw new Error(`photoCount ${before} -> ${after}`);
+    const count = async () => (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
+    await until(`photoCount ${before} -> ${before + 1}`, async () => (await count()) === before + 1);
   });
   await expectDenied('cannot upload into someone else\'s Storage folder', () => uploadBytes(ref(rohan.st, `celebrations/${CID}/priya/x.jpg`), new Uint8Array([1]), { contentType: 'image/jpeg' }));
   await expectOk('reports a photo; admin "waiting" count rises', async () => {
@@ -222,9 +234,10 @@ async function main() {
   await expectOk('keeps photos and Gate passes; the join preview follows the edit', async () => {
     if (!(await adb.doc(`celebrations/${EID}/photos/p1`).get()).exists) throw new Error('photo gone');
     if ((await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size !== passCount) throw new Error('passes changed');
-    await new Promise((r) => setTimeout(r, 1500)); // the preview trigger runs after the edit
-    const pv = await adb.doc(`invitePreviews/${EID}`).get();
-    if (pv.get('title.en') !== 'Isha & Om' || pv.get('subEventCount') !== 2) throw new Error(JSON.stringify(pv.data()));
+    await until('the join preview to follow the edit', async () => { // the preview trigger runs after the edit
+      const pv = await adb.doc(`invitePreviews/${EID}`).get();
+      return pv.get('title.en') === 'Isha & Om' && pv.get('subEventCount') === 2;
+    });
   });
   await expectOk('adds an admin by phone', async () => {
     await nehal.call('updateWedding', req({ adminPhones: ['+919844444444'] }));
@@ -247,8 +260,7 @@ async function main() {
   });
   await expectDenied('cannot list someone else\'s events', () => getDocs(query(collectionGroup(priya.db, 'members'), where('uid', '==', 'nehal'))));
   await expectOk('invite preview appears for the new event', async () => {
-    await new Promise((r) => setTimeout(r, 1500));
-    if (!(await adb.doc(`invitePreviews/${newId}`).get()).exists) throw new Error('missing');
+    await until('the invite preview', async () => (await adb.doc(`invitePreviews/${newId}`).get()).exists);
   });
   // All admins are equal (02cf3b9): 'coadmin' is a legacy value, and nobody can change their own role.
   await expectOk('makes Priya an admin', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'admin' }));
@@ -258,13 +270,11 @@ async function main() {
   await expectOk('makes Priya a Guest again', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'guest' }));
   await expectOk('deletes then restores a photo; counters follow', async () => {
     const c0 = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
+    const count = async () => (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
     await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-4`), { state: 'deleted', stateAt: serverTimestamp() });
-    await new Promise((r) => setTimeout(r, 1500));
-    const c1 = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
+    await until(`photoCount ${c0} -> ${c0 - 1} after delete`, async () => (await count()) === c0 - 1);
     await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-4`), { state: 'visible', stateAt: serverTimestamp() });
-    await new Promise((r) => setTimeout(r, 1500));
-    const c2 = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
-    if (c1 !== c0 - 1 || c2 !== c0) throw new Error(`${c0} -> ${c1} -> ${c2}`);
+    await until(`photoCount back to ${c0} after restore`, async () => (await count()) === c0);
   });
   await expectOk('permanently deletes a removed photo (purge)', async () => {
     await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-5`), { state: 'deleted', stateAt: serverTimestamp() });
@@ -292,14 +302,11 @@ async function main() {
 
   console.log('\nDownload permission (Rohan)');
   await expectOk('turning off "others can download" marks his photos noDownload, and back', async () => {
+    const his = () => adb.collection(`celebrations/${CID}/photos`).where('uploaderId', '==', 'rohan').get();
     await setDoc(doc(rohan.db, 'users/rohan'), { prefs: { othersDownload: false } }, { merge: true });
-    await new Promise((r) => setTimeout(r, 2500));
-    const s1 = await adb.collection(`celebrations/${CID}/photos`).where('uploaderId', '==', 'rohan').get();
-    if (!s1.size || s1.docs.some((d) => d.get('noDownload') !== true)) throw new Error('not marked');
+    await until('his photos marked noDownload', async () => { const s1 = await his(); return s1.size && s1.docs.every((d) => d.get('noDownload') === true); });
     await setDoc(doc(rohan.db, 'users/rohan'), { prefs: { othersDownload: true } }, { merge: true });
-    await new Promise((r) => setTimeout(r, 2500));
-    const s2 = await adb.collection(`celebrations/${CID}/photos`).where('uploaderId', '==', 'rohan').get();
-    if (s2.docs.some((d) => d.get('noDownload') !== false)) throw new Error('not cleared');
+    await until('noDownload cleared', async () => (await his()).docs.every((d) => d.get('noDownload') === false));
   });
 
   console.log('\nAccount deletion (stranger)');
@@ -316,7 +323,7 @@ async function main() {
     const { readFileSync } = await import('node:fs');
     const secrets = Object.fromEntries(readFileSync(new URL('../functions/.secret.local', import.meta.url), 'utf8')
       .split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
-    const hook = `http://127.0.0.1:5011/${projectId}/asia-south1/waWebhook`;
+    const hook = `http://127.0.0.1:${PORTS.functions}/${projectId}/asia-south1/waWebhook`;
     const phone = '+919812345670';
     const send = (from, text, secret = secrets.META_APP_SECRET) => {
       const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from, type: 'text', text: { body: text } }] } }] }] });
@@ -587,12 +594,7 @@ async function main() {
 
   console.log('\nWedding account (its own Google account, photos copied to its Drive)');
   {
-    process.env.FIREBASE_STORAGE_EMULATOR_HOST ??= '127.0.0.1:9198';
     const bucket = requireFn('firebase-admin/storage').getStorage().bucket('demo-sceno.appspot.com');
-    const until = async (what, fn, ms = 30000) => {
-      for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 500))) { const v = await fn(); if (v) return v; }
-      throw new Error(`timed out waiting for ${what}`);
-    };
     const rep = await as('nehal', { representative: true });
     const W = (await rep.call('createCelebration', { couple: ['Zoya', 'Arjun'], city: 'Goa', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi'], adminPhones: [] })).data.id;
     let acct;

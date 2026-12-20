@@ -1,0 +1,43 @@
+{
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "predeploy": [
+      "npm --prefix \"$RESOURCE_DIR\" run build"
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9399
+    },
+    "firestore": {
+      "port": 8185
+    },
+    "storage": {
+      "port": 9499
+    },
+    "functions": {
+      "port": 5111
+    },
+    "ui": {
+      "enabled": false
+    },
+    "hub": {
+      "port": 4499
+    },
+    "logging": {
+      "port": 4599
+    },
+    "eventarc": {
+      "port": 9250
+    },
+    "singleProjectMode": true
+  }
+}
