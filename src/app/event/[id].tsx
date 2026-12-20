@@ -9,6 +9,7 @@ import { events, Photo, photoService, PhotoTag } from '@/services';
 import { colors, radius } from '@/theme';
 import { PartCover } from '@/components/PartCover';
 import { useAppSize } from '@/lib/appSize';
+import { useSession } from '@/lib/session';
 
 const FILTERS: ('all' | PhotoTag)[] = ['all', 'rituals', 'candid', 'family'];
 const SLOT = 30 * 60000;
@@ -19,8 +20,10 @@ export default function EventScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useAppSize();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
-  const { data: s } = useAsync(() => events.subEvent(id!), [id]);
-  const { data: photos } = useAsync(() => photoService.forSubEvent(id!), [id]);
+  const { celebrationId } = useSession();
+  // A reload on web lands here with nothing loaded yet: open the Wedding first, or these find nothing.
+  const { data: s } = useAsync(async () => { await events.get(celebrationId); return events.subEvent(id!); }, [id, celebrationId]);
+  const { data: photos } = useAsync(async () => { await events.get(celebrationId); return photoService.forSubEvent(id!); }, [id, celebrationId]);
 
   // Group into half-hour slots by capture time.
   const groups = useMemo(() => {
