@@ -10,6 +10,11 @@ service cloud.firestore {
     function role(cid) { return get(memberDoc(cid)).data.role; }
     function isAdmin(cid) { return member(cid) && role(cid) in ['admin', 'coadmin']; }
     function isFamily(cid) { return member(cid) && role(cid) in ['admin', 'coadmin', 'family']; }
+    // The Representative (or Staff member) who set this Wedding up. Independent of membership, so it holds when they aren't in the Wedding.
+    function isRep(cid) {
+      return signedIn() && (request.auth.token.get('representative', false) == true || isStaff())
+        && get(/databases/$(db)/documents/celebrations/$(cid)).data.get('representativeId', null) == request.auth.uid;
+    }
     // Per-guest invites: members.events is 'all' or a list of sub-event ids. Family and admins always see every part.
     function myParts(cid) { return get(memberDoc(cid)).data.get('events', 'all'); }
     function canSeePart(cid, sid) { return isFamily(cid) || myParts(cid) == 'all' || sid in myParts(cid); }
@@ -57,7 +62,8 @@ service cloud.firestore {
     match /{path=**}/members/{mid} { allow read: if signedIn() && resource.data.uid == request.auth.uid; }
 
     match /celebrations/{cid} {
-      allow read: if member(cid);
+      allow read: if member(cid) || isRep(cid);
+      allow update: if isRep(cid) && onlyChanges(['holdUploads']) && request.resource.data.holdUploads is bool; // the rest: updateWedding
       allow update: if isAdmin(cid) && onlyChanges(['title', 'city', 'venue', 'startsAt', 'endsAt', 'coverAccent', 'private', 'inviteMedia', 'inviteText', 'holdUploads']);
       allow create, delete: if false; // createCelebration function
 
@@ -71,12 +77,14 @@ service cloud.firestore {
           && request.resource.data.templateId is string;
       }
       match /members/{uid} {
-        allow read: if member(cid);
+        allow read: if member(cid) || isRep(cid);
         // All admins are equal: any admin may change anyone's role (including other admins) or remove them,
         // but never their own record, so an event always keeps at least one admin.
         allow update: if isAdmin(cid) && uid != request.auth.uid && onlyChanges(['role', 'relation', 'events'])
           && request.resource.data.role in ['guest', 'family', 'admin'];
         allow delete: if isAdmin(cid) && uid != request.auth.uid;
+        // On the website a Representative removes Guests; admins are changed with Edit (updateWedding).
+        allow delete: if isRep(cid) && uid != request.auth.uid && resource.data.role in ['guest', 'family'];
         allow create: if false; // joinCelebration function
       }
       match /invites/{iid} {
@@ -89,11 +97,13 @@ service cloud.firestore {
         allow update: if false;
       }
       match /subEvents/{sid} {
-        allow read: if member(cid) && (resource.data.private != true || isFamily(cid)) && canSeePart(cid, sid);
+        allow read: if isRep(cid) || (member(cid) && (resource.data.private != true || isFamily(cid)) && canSeePart(cid, sid));
         allow create, delete: if isAdmin(cid);
         allow update: if isAdmin(cid) && !onlyChanges(['photoCount', 'guestCount']);
       }
       match /photos/{pid} {
+        // The Wedding's Representative sees every photo, to moderate them on the website.
+        allow read: if isRep(cid);
         // Your own uploads always; otherwise visible ones (admins see hidden/deleted), private only for family.
         allow read: if member(cid) && (
           resource.data.uploaderId == request.auth.uid ||
@@ -105,6 +115,8 @@ service cloud.firestore {
           && (request.resource.data.state == 'pending' || (request.resource.data.state == 'visible' && (!holdUploads(cid) || isAdmin(cid))))
           && request.resource.data.private == (get(/databases/$(db)/documents/celebrations/$(cid)/subEvents/$(request.resource.data.subEventId)).data.private == true);
         allow update: if isAdmin(cid) && onlyChanges(['state', 'stateAt', 'tags']);
+        allow update: if isRep(cid) && onlyChanges(['state', 'stateAt'])
+          && request.resource.data.state in ['visible', 'hidden', 'deleted'] && request.resource.data.stateAt == request.time;
         allow delete: if false; // purgePhotos / deleteAccount functions
       }
     }

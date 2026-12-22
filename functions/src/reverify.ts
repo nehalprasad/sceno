@@ -9,7 +9,7 @@
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { createHash } from 'node:crypto';
 import { createWaLogin, WA_SECRETS } from './waLogin';
 
@@ -22,6 +22,15 @@ const me = (uid?: string) => { if (!uid) throw new HttpsError('unauthenticated',
 export async function requireFreshVerify(uid: string) {
   const until = (await db().doc(`reverify/${uid}`).get()).get('until') as Timestamp | undefined;
   if (!until || until.toMillis() < Date.now()) throw new HttpsError('failed-precondition', 'reverify');
+}
+
+/**
+ * Representatives sign in to the website with an email and password and may have no phone for a WhatsApp code.
+ * For them, typing the password again in the last 5 minutes counts instead.
+ */
+export function freshPassword(req: CallableRequest): boolean {
+  const t = req.auth?.token;
+  return t?.firebase?.sign_in_provider === 'password' && Date.now() - t.auth_time * 1000 < WINDOW_MS;
 }
 
 export const startReverify = onCall({ secrets: WA_SECRETS }, async (req) => {

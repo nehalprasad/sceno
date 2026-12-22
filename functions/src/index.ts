@@ -4,6 +4,7 @@
  * Auth        sendOtp, verifyOtp           WhatsApp code via MSG91 (SMS fallback) -> Firebase custom token
  * Events      createCelebration, updateWedding, joinCelebration, publishStory, remindInvites
  * Gate pass   issueGatePasses, changeCardCode, listGatePasses, redeemGatePass (gatePass.ts)
+ * Guests      onMemberRemoved (stats.guests)
  * Photos      onPhotoCreated, onPhotoUpdated (all counters), reportPhoto, purgePhotos, purgeDeleted (daily)
  * Account     deleteAccount
  * Wedding acct onWeddingCreated, copyPhotoToWeddingAccount, retryWeddingAccounts, setUpWeddingAccount, newWeddingAccountPassword (weddingAccount.ts)
@@ -22,7 +23,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentDeleted, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { createHash, randomInt } from 'node:crypto';
@@ -235,6 +236,12 @@ function requireRepresentative(req: CallableRequest): string {
   return uid;
 }
 
+/** Whether the caller is the Representative (or Staff member) who set this Wedding up; isRep in firestore.rules. */
+async function isWeddingRepresentative(req: CallableRequest, cid: string): Promise<boolean> {
+  if (req.auth?.token.representative !== true && req.auth?.token.staff !== true) return false;
+  return (await db.doc(`celebrations/${cid}`).get()).get('representativeId') === req.auth.uid;
+}
+
 /** The Auth user for a phone number, created if they have never signed in. */
 async function uidForPhone(phone: string): Promise<{ uid: string; name: string }> {
   const auth = getAuth();
@@ -395,6 +402,16 @@ export const joinCelebration = onCall(async (req) => {
   return { joined };
 });
 
+/** Someone removed from a Wedding (or whose account was deleted) no longer counts in it. */
+export const onMemberRemoved = onDocumentDeleted('celebrations/{cid}/members/{uid}', async (e) => {
+  const cref = db.doc(`celebrations/${e.params.cid}`);
+  await db.runTransaction(async (tx) => {
+    const [c, m] = await Promise.all([tx.get(cref), tx.get(cref.collection('members').doc(e.params.uid))]);
+    if (!c.exists || m.exists) return; // the whole Wedding was deleted, or they are already back in
+    tx.update(cref, { 'stats.guests': FieldValue.increment(-1) });
+  });
+});
+
 /** Keeps the public join-screen preview in sync (no guest list, no photos). */
 export const onCelebrationWritten = onDocumentWritten('celebrations/{cid}', async (e) => {
   const ref = db.doc(`invitePreviews/${e.params.cid}`);
@@ -500,8 +517,10 @@ async function purge(cid: string, docs: FirebaseFirestore.QueryDocumentSnapshot[
 export const purgePhotos = onCall(async (req) => {
   const uid = signedIn(req);
   const { celebrationId, photoIds } = req.data as { celebrationId: string; photoIds: string[] };
-  await requireRole(celebrationId, uid, ADMINS);
-  await requireFreshVerify(uid); // admin confirmed with a code in the last 5 minutes
+  const rep = await isWeddingRepresentative(req, celebrationId);
+  if (!rep) await requireRole(celebrationId, uid, ADMINS);
+  // Confirmed in the last 5 minutes: a Representative by typing their password again, anyone else with a WhatsApp code.
+  if (!(rep && freshPassword(req))) await requireFreshVerify(uid);
   const refs = (photoIds ?? []).slice(0, 200).map((id) => db.doc(`celebrations/${celebrationId}/photos/${id}`));
   const snaps = refs.length ? await db.getAll(...refs) : [];
   await purge(celebrationId, snaps.filter((s) => s.get('state') !== 'visible'));
@@ -533,7 +552,7 @@ export const onUserPrefsWritten = onDocumentWritten('users/{uid}', async (e) => 
   }
 });
 import { takeLoginSlot } from './waLogin';
-import { requireFreshVerify } from './reverify';
+import { freshPassword, requireFreshVerify } from './reverify';
 export { startReverify, checkReverify, deleteCelebration } from './reverify';
 export { startWaLogin, checkWaLogin, devVerifyWaLogin, waWebhook } from './waLogin';
 export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';

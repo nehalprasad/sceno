@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminRows, dateRange, dayTime, isRepresentative, weddingStatus, editForm } from './model';
+import { adminRows, chunks, dateRange, dayTime, daysLeft, guestRows, isRepresentative, webUrl, weddingStatus, editForm } from './model';
 
 const d = (s: string) => new Date(s);
 
@@ -63,4 +63,26 @@ describe('editForm', () => {
       admins: ['+919811111111'],
     });
   });
+});
+
+describe('photos and Guests', () => {
+  it('counts the days a deleted photo can still be restored, never below 1', () => {
+    const at = d('2026-12-01T10:00:00Z');
+    expect(daysLeft(at, at)).toBe(30);
+    expect(daysLeft(at, d('2026-12-29T11:00:00Z'))).toBe(2);
+    expect(daysLeft(at, d('2027-01-05T10:00:00Z'))).toBe(1);
+  });
+  it('lists Guests without admins, latest first, by Bio name when there is one', () => {
+    const rows = guestRows([
+      { uid: 'a', role: 'admin', name: 'Admin' },
+      { uid: 'g', role: 'guest', name: 'old', bio: { name: 'Priya' }, uploads: 3, joinedAt: d('2026-12-01T00:00:00Z') },
+      { uid: 'n', role: 'guest', name: '', bio: null, joinedAt: d('2026-12-02T00:00:00Z') },
+    ]);
+    expect(rows.map((r) => [r.uid, r.name, r.uploads])).toEqual([['n', '', 0], ['g', 'Priya', 3]]);
+  });
+  it('only lets web addresses become links', () => {
+    expect(webUrl('https://x.test/a.jpg')).toBe('https://x.test/a.jpg');
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', '', null, undefined]) expect(webUrl(bad)).toBe('');
+  });
+  it('splits long lists', () => { expect(chunks([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]); expect(chunks([], 2)).toEqual([]); });
 });

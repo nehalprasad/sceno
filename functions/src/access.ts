@@ -22,10 +22,13 @@ export async function partsForInvite(cid: string, code?: string | null): Promise
 /**
  * A held photo didn't count when it was created (see onPhotoCreated). On approval, add the
  * per-person counters here; onPhotoUpdated already moves photoCount and stats.photos.
+ * A held photo that is rejected or hidden instead is marked `uncounted`, so restoring it later counts it then.
  */
 export const onPhotoApproved = onDocumentUpdated('celebrations/{cid}/photos/{pid}', async (e) => {
   const before = e.data?.before.data(); const after = e.data?.after.data();
-  if (!before || !after || before.state !== 'pending' || after.state !== 'visible') return;
+  if (!before || !after || before.state === after.state) return;
+  if (before.state === 'pending' && after.state !== 'visible') return void (await e.data!.after.ref.update({ uncounted: true }));
+  if (after.state !== 'visible' || (before.state !== 'pending' && !before.uncounted)) return;
   const { cid } = e.params;
   const sref = db().doc(`celebrations/${cid}/subEvents/${after.subEventId}`);
   const mref = db().doc(`celebrations/${cid}/members/${after.uploaderId}`);
@@ -35,6 +38,7 @@ export const onPhotoApproved = onDocumentUpdated('celebrations/{cid}/photos/{pid
     const firstUpload = (m.get('uploads') ?? 0) === 0;
     if (s.exists && !u.exists) { tx.update(sref, { guestCount: FieldValue.increment(1) }); tx.set(uref, { at: FieldValue.serverTimestamp() }); }
     if (m.exists) tx.update(mref, { uploads: FieldValue.increment(1) });
+    if (after.uncounted) tx.update(e.data!.after.ref, { uncounted: FieldValue.delete() });
     if (firstUpload) tx.update(db().doc(`celebrations/${cid}`), { 'stats.uploaders': FieldValue.increment(1) });
   });
   await photoAdded(cid, after.subEventId, after.uploaderId, Date.now());

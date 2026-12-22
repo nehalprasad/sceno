@@ -50,6 +50,18 @@ Settled 2026-12-20: each Wedding gets its own Google account on Sceno's Workspac
 into its Drive. The card (`src/weddingAccount.ts`) shows the address and how many photos are copied, and makes the
 temporary password the Couple sign in with. Setup: docs/FIREBASE.md, "Wedding accounts".
 
+## Photos and Guests (ticket v2/10)
+
+Tabs on each Wedding's page, for Weddings the signed-in Representative set up (`isRep` in `firestore.rules`):
+
+- **Photos:** by Function; select, then Hide or Delete.
+- **Waiting:** turn **Hold uploads for approval** on or off, and Approve or Reject what is held.
+- **Deleted:** hidden and deleted photos, with days left; Restore, or Delete forever. Delete forever asks for the
+  Representative's password; the server only does it within 5 minutes of it being typed (`freshPassword` in `functions/src/reverify.ts`).
+- **Guests:** who has joined, with Remove from Wedding. A removed Guest can come back with a Pass code they still have.
+
+Deploy the rules, indexes and functions together with the site: `firebase deploy --only firestore,functions,hosting:admin`.
+
 ## Waiting on decisions
 
 - **06, roles:** an admin counts as "Joined" once their member record has a Sceno name; nothing records a sign-in yet.

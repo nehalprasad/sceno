@@ -12,12 +12,15 @@ import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLi
 import { auth, call, emulated } from './firebase';
 import { answerCodeRequest, changeCardCode, issuePasses, listCodeRequests, listPasses, myWeddings, weddingAccount, weddingPage, type CodeRequest, type PersonalPass, type Wedding } from './data';
 import { adminRows, dateRange, dayTime, editForm, isRepresentative, isStaff, STATUS_LABEL, weddingStatus } from './model';
+import { guestsView } from './guestsView';
+import { waitingCount } from './moderation';
 import { patrikaView } from './patrikaView';
+import { photosView, type PhotoTab } from './photosView';
 import { weddingAccountCard, wireWeddingAccount } from './weddingAccount';
+import { esc, weddingHead } from './weddingTabs';
 
 const app = document.getElementById('app')!;
 const who = document.getElementById('who')!;
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
 const show = (html: string) => { app.innerHTML = html; app.querySelector<HTMLElement>('[autofocus]')?.focus(); };
 const loading = () => show('<p class="loading">Loading…</p>');
@@ -209,15 +212,13 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
 // ---------- Wedding page ----------
 async function weddingView(id: string) {
   loading();
-  const [page, passes, requests, account] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id), weddingAccount(id)]);
+  const [page, passes, requests, account, waiting] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id), weddingAccount(id), waitingCount(id)]);
   if (!page) { show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); return; }
   const { wedding: w, functions, members } = page;
-  const st = weddingStatus(w.startsAt, w.endsAt);
   const admins = adminRows(members, w.representativeId);
   const card = passes.card;
   const used = passes.personal.filter((p) => p.used).length;
-  show(`<a class="back noprint" href="#/">All Weddings</a>
-  <div class="page-head noprint"><div><h1>${esc(w.title)}</h1><p class="meta">${esc(dateRange(w.startsAt, w.endsAt))} · ${esc(w.city)} · ${w.guests} in the Wedding</p></div><div class="head-actions"><span class="status s-${st}">${STATUS_LABEL[st]}</span><a class="btn ghost small" href="#/w/${esc(w.id)}/edit">Edit</a>${staff ? `<a class="btn small" href="#/w/${esc(w.id)}/patrika">Patrika</a>` : ''}</div></div>
+  show(`${weddingHead(w, '', waiting, staff)}
   ${requestsPanel(requests, w)}
   <div class="cols noprint">
     <section class="panel" aria-labelledby="pc-h">
@@ -330,6 +331,11 @@ async function route() {
     if (editing) { loading(); const page = await weddingPage(editing[1]); return page ? formView({ id: editing[1], form: editForm(page) }) : show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); }
     const m = h.match(/^#\/w\/([\w-]+)$/);
     if (m) return await weddingView(m[1]);
+    const tab = h.match(/^#\/w\/([\w-]+)\/(photos|waiting|deleted|guests)$/);
+    if (tab) {
+      loading();
+      return tab[2] === 'guests' ? await guestsView(app, tab[1], staff, errorText) : await photosView(app, tab[1], tab[2] as PhotoTab, staff, errorText);
+    }
     return await listView();
   } catch (e) { show(`<h1>Couldn’t load this</h1><p class="err">${esc(errorText(e))}</p><a class="btn ghost" href="#/">All Weddings</a>`); }
 }

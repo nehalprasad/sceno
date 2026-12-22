@@ -4,8 +4,10 @@ import type { MemberLike } from './model';
 
 export interface Wedding {
   id: string; title: string; city: string; startsAt: Date; endsAt: Date; joinCode: string; representativeId: string; guests: number; photos: number;
+  /** Guests' new photos wait for approval. */
+  holdUploads: boolean;
 }
-export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink: string }
+export interface WeddingFunction { id: string; name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink: string; photos: number }
 /** The reusable code on the table card, QR and invite. */
 export interface CardPass { code: string; joined: number }
 /** A code that lets one Guest in. */
@@ -15,6 +17,7 @@ export interface Passes { card: CardPass | null; personal: PersonalPass[] }
 const toWedding = (id: string, d: Record<string, any>): Wedding => ({
   id, title: d.title?.en ?? '', city: d.city?.en ?? '', joinCode: d.joinCode ?? id, representativeId: d.representativeId ?? '',
   startsAt: (d.startsAt as Timestamp).toDate(), endsAt: (d.endsAt as Timestamp).toDate(), guests: d.stats?.guests ?? 0, photos: d.stats?.photos ?? 0,
+  holdUploads: d.holdUploads === true,
 });
 
 /** The Weddings this Representative created: their own admin memberships (the query the rules allow), then the Weddings they set up. */
@@ -31,9 +34,9 @@ export async function weddingPage(id: string) {
   const [w, subs, members] = await Promise.all([getDoc(ref), getDocs(collection(ref, 'subEvents')), getDocs(collection(ref, 'members'))]);
   if (!w.exists()) return null;
   const functions: WeddingFunction[] = subs.docs.map((s) => ({
-    id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '', mapLink: s.get('mapLink') ?? '',
+    id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '', mapLink: s.get('mapLink') ?? '', photos: s.get('photoCount') ?? 0,
   })).sort((a, b) => Number(a.timeTbd) - Number(b.timeTbd) || a.startsAt.getTime() - b.startsAt.getTime()); // untimed last
-  return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => m.data() as MemberLike) };
+  return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => ({ ...m.data(), uid: m.id, joinedAt: (m.get('joinedAt') as Timestamp | undefined)?.toDate() }) as MemberLike) };
 }
 
 /** A Guest asking for a new Pass code because theirs was used by someone else or turned off. */

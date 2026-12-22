@@ -23,7 +23,7 @@ export function dateRange(start: Date, end: Date): string {
 /** "Thu 3 Dec, 10:30 am" in India time. */
 export const dayTime = (x: Date) => part(x, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
-export interface MemberLike { uid: string; role: string; name?: string; phone?: string }
+export interface MemberLike { uid: string; role: string; name?: string; phone?: string; bio?: { name?: string } | null; uploads?: number; joinedAt?: Date }
 export interface AdminRow { phone: string; name: string; joined: boolean }
 
 /**
@@ -35,6 +35,25 @@ export function adminRows(members: MemberLike[], representativeId: string): Admi
     .filter((m) => m.role === 'admin' && m.uid !== representativeId)
     .map((m) => ({ phone: m.phone ?? '', name: m.name ?? '', joined: !!m.name?.trim() }));
 }
+
+export interface GuestRow { uid: string; name: string; uploads: number; joinedAt: Date | null }
+/** Everyone in the Wedding who isn't an admin, the latest to join first. The Bio name wins; '' if there is none yet. */
+export function guestRows(members: MemberLike[]): GuestRow[] {
+  return members
+    .filter((m) => m.role !== 'admin' && m.role !== 'coadmin')
+    .map((m) => ({ uid: m.uid, name: (m.bio?.name || m.name || '').trim(), uploads: m.uploads ?? 0, joinedAt: m.joinedAt ?? null }))
+    .sort((a, b) => (b.joinedAt?.getTime() ?? 0) - (a.joinedAt?.getTime() ?? 0));
+}
+
+/** purgeDeleted (functions/src/index.ts) removes deleted photos after this long. */
+export const KEEP_DELETED_DAYS = 30;
+/** Whole days a deleted photo can still be restored; at least 1 until the daily clean-up takes it. */
+export const daysLeft = (deletedAt: Date, now = new Date()) => Math.max(1, KEEP_DELETED_DAYS - Math.floor((now.getTime() - deletedAt.getTime()) / 86400000));
+
+/** Photo links are written by Guests' phones: only web addresses may become a link or picture here. */
+export const webUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : '');
+
+export const chunks = <T>(xs: T[], size: number): T[][] => Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size));
 
 /** Who may use the website: Representatives, and Staff (who also build the Patrika). */
 export const isRepresentative = (claims: Record<string, unknown>) => claims.representative === true || isStaff(claims);
