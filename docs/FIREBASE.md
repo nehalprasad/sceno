@@ -16,7 +16,8 @@ npm run seed           # terminal 2: loads the Aarav & Meera demo
 npm run start:emu      # terminal 3: the app, pointed at the emulator (start:emu:demo freezes the clock at 13 Dec 2026 11:00 for the seeded wedding)
 ```
 
-Sign in with **+91 98765 43210** and code **123456** (that number is the event admin).
+Sign in with **+91 98765 43210** and code **123456** (Family in the demo Wedding), or enter Pass code **AARAVCRD**.
+The demo's Representative signs in to the website (`admin/`) as `rep@sceno.test`; see [admin/README.md](../admin/README.md).
 On a real phone add `EXPO_PUBLIC_EMULATOR_HOST=<your Mac's Wi-Fi IP>` in front of `npm run start:emu`.
 The emulator needs Java 21: `brew install openjdk@21` (the npm script uses it automatically).
 Ports used: Auth 9098, Firestore 8085, Storage 9198, Functions 5011, UI 4010.
@@ -40,11 +41,22 @@ Ports used: Auth 9098, Firestore 8085, Storage 9198, Functions 5011, UI 4010.
    With `MSG91_AUTH_KEY=dev` every login code is 123456: fine for a private demo, **never for launch**.
 5. Start the app with `npx expo start` (it reads `.env`).
 
+## Upgrading a project that had app admins (ticket v2/11)
+
+The app no longer has admins. Straight after deploying the rules and functions, run this once (safe to run again):
+
+```bash
+GCLOUD_PROJECT=<project> node scripts/migrate-app-admins.mjs
+```
+
+It makes each Wedding's admins Family, keeps their numbers as the Couple's phone numbers, removes the Representative's own membership,
+and lists any Wedding with no Representative, which nobody can run on the website. Until it runs, old admins count as Guests.
+
 ## What lives where
 
 - `src/services/fb/index.ts`: every read and write the app makes (Firestore layout is documented at the top).
 - `functions/src/index.ts`: login codes, event creation and joining, counters, moderation, publish, reminders, account deletion.
-- `firestore.rules`, `storage.rules`: who can see and change what (guests never see family-only photos; only admins moderate).
+- `firestore.rules`, `storage.rules`: who can see and change what (guests never see family-only photos; only the Wedding's Representative moderates, on the website).
 - `firestore.indexes.json`: indexes the queries need.
 - `scripts/seed.mjs`: demo data, emulator only (refuses to run on a real project).
 

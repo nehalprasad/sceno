@@ -2,7 +2,8 @@
  * Seeds the local Firebase emulator with the Aarav & Meera demo.
  *   npm run emulators        (terminal 1)
  *   npm run seed             (terminal 2)
- * Sign in on the app with +91 98765 43210 and code 123456 (dev mode); that number is the admin.
+ * Sign in on the app with +91 98765 43210 and code 123456 (dev mode); that number is Family.
+ * The Representative signs in to the website (admin/) as rep@sceno.test.
  * Refuses to run against a real project: it only talks to emulator hosts.
  */
 import { createRequire } from 'node:module';
@@ -35,28 +36,33 @@ async function main() {
   await db.recursiveDelete(db.collection('gatePasses'));
 
   const people = [
-    ['nehal', '+919876543210', 'Nehal Prasad', 'admin', 'Friend of the groom'],
-    ['meera', '+919811111111', 'Meera Sharma', 'admin', 'Bride'],
-    ['kabir', '+919822222222', 'Kabir Mehta', 'coadmin', 'Groom’s brother'],
+    ['nehal', '+919876543210', 'Nehal Prasad', 'family', 'Friend of the groom'],
+    ['meera', '+919811111111', 'Meera Sharma', 'family', 'Bride'],
+    ['kabir', '+919822222222', 'Kabir Mehta', 'family', 'Groom’s brother'],
     ['priya', '+919833333333', 'Priya Nair', 'guest', 'Bride’s friend'],
     ['rohan', '+919844444444', 'Rohan Kapoor', 'guest', 'Groom’s cousin'],
     ['sunita', '+919855555555', 'Sunita Iyer', 'family', 'Bride’s aunt'],
   ];
   for (const [uid, phone, name] of people) await user(uid, phone, name);
 
+  // The Representative who runs it from the website (admin/). Not in the Wedding.
+  const rep = await auth.getUserByEmail('rep@sceno.test').catch(() => auth.createUser({ uid: 'rep', email: 'rep@sceno.test', password: 'sceno-rep-1', emailVerified: true }));
+  await auth.setCustomUserClaims(rep.uid, { ...rep.customClaims, representative: true });
+
   const c = db.doc(`celebrations/${CID}`);
   await c.set({
     kind: 'wedding', title: { en: 'Aarav & Meera', hi: 'आरव और मीरा' }, city: { en: 'Jaipur', hi: 'जयपुर' },
     venue: { en: 'Rambagh Palace, Jaipur', hi: 'रामबाग पैलेस, जयपुर' }, startsAt: at(12, 16), endsAt: at(14, 23),
-    coverAccent: '#7A1E2C', ownerId: 'meera', published: false,
+    coverAccent: '#7A1E2C', ownerId: rep.uid, representativeId: rep.uid, published: false,
     stats: { guests: people.length, photos: 0, uploaders: 0, reported: 0 },
   });
+  await c.collection('private').doc('contact').set({ couplePhones: ['+919811111111'] });
   for (const [uid, phone, name, role, relation] of people) {
     await c.collection('members').doc(uid).set({ uid, name, phone, role, relation, uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
   }
   // Gate passes: the card code for the table card, QR and invite, plus personal codes that work once.
   for (const [code, kind] of [['AARAVCRD', 'card'], ['MEERAP22', 'personal'], ['MEERAP33', 'personal'], ['MEERAP44', 'personal']]) {
-    await db.doc(`gatePasses/${code}`).set({ weddingId: CID, kind, createdBy: 'nehal', createdAt: FieldValue.serverTimestamp(), redemptions: 0 });
+    await db.doc(`gatePasses/${code}`).set({ weddingId: CID, kind, createdBy: rep.uid, createdAt: FieldValue.serverTimestamp(), redemptions: 0 });
   }
   await c.collection('invites').doc().set({ name: 'Anil Verma', phone: '+919866666666', invitedAt: at(10, 12), joined: false });
   await c.collection('invites').doc().set({ name: 'Farah Khan', phone: '+919877777777', invitedAt: at(11, 9), joined: false });
@@ -99,7 +105,7 @@ async function main() {
     startsAt: Timestamp.fromDate(new Date(2026, 9, 4, 18)), endsAt: Timestamp.fromDate(new Date(2026, 9, 4, 23)),
     coverAccent: '#5F7D45', ownerId: 'sunita', published: true, stats: { guests: 2, photos: 0, uploaders: 0, reported: 0 } });
   await d.collection('members').doc('nehal').set({ uid: 'nehal', name: 'Nehal Prasad', phone: '+919876543210', role: 'guest', relation: 'Grandson', uploads: 0, events: 'all' });
-  await d.collection('members').doc('sunita').set({ uid: 'sunita', name: 'Sunita Iyer', phone: '+919855555555', role: 'admin', relation: '', uploads: 0, events: 'all' });
+  await d.collection('members').doc('sunita').set({ uid: 'sunita', name: 'Sunita Iyer', phone: '+919855555555', role: 'guest', relation: '', uploads: 0, events: 'all' });
 
   // Notifications for the demo user.
   await db.recursiveDelete(db.collection('users/nehal/notices'));

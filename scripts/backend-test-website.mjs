@@ -14,13 +14,18 @@ await admin.auth.getAuth().createUser({ uid: 'mod-rep', email: EMAIL, password: 
 await admin.auth.getAuth().setCustomUserClaims('mod-rep', { representative: true });
 const rep = await as();
 await signInWithEmailAndPassword(getAuth(rep.app), EMAIL, PASSWORD);
-const W = (await rep.call('createCelebration', { couple: ['Ira', 'Neel'], city: 'Pune', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi', 'Pheras'], private: true, adminPhones: ['+919812312312'] })).data.id;
+const W = (await rep.call('createCelebration', { couple: ['Ira', 'Neel'], city: 'Pune', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi', 'Pheras'], private: true, couplePhones: ['+919812312312'] })).data.id;
 const wref = adb.doc(`celebrations/${W}`);
 const stat = async (k) => (await wref.get()).get(`stats.${k}`);
-// Ticket 11 stops making Representatives members: everything below must work without them being in the Wedding.
-await expectOk('leaving a Wedding lowers its Guest count', async () => {
-  await wref.collection('members').doc('mod-rep').delete();
-  await until('the count', async () => (await stat('guests')) === 1);
+await expectOk('a new Wedding has no one in it, not even the Representative or the Couple', async () => {
+  if ((await wref.collection('members').get()).size || await stat('guests') !== 0) throw new Error('has members');
+});
+await expectOk('lists the Weddings they set up, as the website does', async () => {
+  const s = await getDocs(query(collection(rep.db, 'celebrations'), where('representativeId', '==', 'mod-rep')));
+  if (!s.docs.some((d) => d.id === W)) throw new Error('not listed');
+});
+await expectOk("reads the Couple's phone numbers", async () => {
+  if ((await getDoc(doc(rep.db, `celebrations/${W}/private/contact`))).get('couplePhones')?.join() !== '+919812312312') throw new Error('wrong');
 });
 const subs = (await wref.collection('subEvents').get()).docs;
 const [haldi, pheras] = ['Haldi', 'Pheras'].map((n) => subs.find((d) => d.get('name') === n).id);
@@ -43,7 +48,7 @@ await counts('first photos', '2,1,1');
 await expectOk('reads the Wedding, its Functions, Guests and every photo', async () => {
   if (!(await getDoc(doc(rep.db, `celebrations/${W}`))).exists()) throw new Error('wedding');
   if ((await getDocs(collection(rep.db, `celebrations/${W}/subEvents`))).size !== 2) throw new Error('functions');
-  if ((await getDocs(collection(rep.db, `celebrations/${W}/members`))).size !== 2) throw new Error('members');
+  if ((await getDocs(collection(rep.db, `celebrations/${W}/members`))).size !== 1) throw new Error('members');
   const s = await getDocs(query(photos(rep), where('subEventId', '==', pheras), where('state', '==', 'visible'), orderBy('takenAt'), limit(60)));
   if (s.size !== 1) throw new Error('family-only photos');
 });
@@ -54,6 +59,10 @@ await expectDenied('another Representative cannot hold uploads', () => updateDoc
 await expectDenied('another Representative cannot remove a Guest', () => deleteDoc(doc(other.db, `celebrations/${W}/members/mod-guest`)));
 await expectDenied('another Representative cannot delete photos forever', () => other.call('purgePhotos', { celebrationId: W, photoIds: ['p1'] }));
 await expectDenied('someone without the claim cannot read its photos', () => getDocs(query(photos(plain), where('state', '==', 'visible'))));
+await expectDenied("another Representative cannot list someone else's Weddings", () => getDocs(query(collection(other.db, 'celebrations'), where('representativeId', '==', 'mod-rep'))));
+await expectDenied('someone without the claim cannot list Weddings, even as their own', () => getDocs(query(collection(plain.db, 'celebrations'), where('representativeId', '==', 'mod-nobody'))));
+await expectDenied("another Representative cannot read the Couple's phone numbers", () => getDoc(doc(other.db, `celebrations/${W}/private/contact`)));
+await expectDenied("a Guest cannot read the Couple's phone numbers", () => getDoc(doc(guest.db, `celebrations/${W}/private/contact`)));
 await expectDenied('a Guest cannot hide a photo', () => set(guest, 'p1', 'hidden'));
 await expectDenied('cannot change anything else on a photo', () => updateDoc(photo(rep, 'p1'), { uploaderName: 'x' }));
 await expectDenied('cannot backdate a delete', () => updateDoc(photo(rep, 'p1'), { state: 'deleted', stateAt: Timestamp.fromMillis(0) }));
@@ -91,11 +100,19 @@ await expectOk('deletes forever only with a password typed in the last 5 minutes
   if ((await saved('p1')).exists) throw new Error('p1 still there');
   if (!(await saved('p2')).exists) throw new Error('a visible photo was deleted');
 });
-const adminUid = (await wref.collection('members').where('role', '==', 'admin').get()).docs[0].id;
-await expectDenied('cannot remove an admin here', () => deleteDoc(doc(rep.db, `celebrations/${W}/members/${adminUid}`)));
+const role = (x, value) => updateDoc(doc(x.db, `celebrations/${W}/members/mod-guest`), { role: value });
+const familyPhoto = () => getDoc(photo(guest, 'family'));
+await expectDenied('a Guest cannot see a family-only photo', familyPhoto);
+await expectDenied('a Guest cannot mark themself as Family', () => role(guest, 'family'));
+await expectDenied('another Representative cannot mark a Guest as Family', () => role(other, 'family'));
+await expectOk('marks a Guest as Family, who then sees family-only photos', async () => { await role(rep, 'family'); await familyPhoto(); });
+await expectOk('makes them a Guest again', () => role(rep, 'guest'));
+await expectDenied('who no longer sees family-only photos', familyPhoto);
+for (const bad of ['admin', 'coadmin']) await expectDenied(`cannot make anyone ${bad}`, () => role(rep, bad));
+await expectDenied("cannot change a Guest's other details", () => updateDoc(doc(rep.db, `celebrations/${W}/members/mod-guest`), { name: 'x' }));
 await expectOk('removes a Guest; their photos stay', async () => {
   await deleteDoc(doc(rep.db, `celebrations/${W}/members/mod-guest`));
-  await until('the Guest count', async () => (await stat('guests')) === 1);
+  await until('the Guest count', async () => (await stat('guests')) === 0);
   if (!(await saved('p2')).exists) throw new Error('photo gone');
 });
 await expectDenied('the removed Guest cannot read the Wedding', () => getDoc(doc(guest.db, `celebrations/${W}`)));

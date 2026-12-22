@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminRows, chunks, dateRange, dayTime, daysLeft, guestRows, isRepresentative, webUrl, weddingStatus, editForm } from './model';
+import { chunks, dateRange, dayTime, daysLeft, guestRows, isRepresentative, webUrl, weddingStatus, editForm } from './model';
 
 const d = (s: string) => new Date(s);
 
@@ -20,21 +20,6 @@ describe('dateRange (India time)', () => {
   });
 });
 
-describe('adminRows', () => {
-  it('lists admins other than the Representative; joined once they have a Sceno name', () => {
-    const rows = adminRows([
-      { uid: 'rep', role: 'admin', name: 'Asha', phone: '' },
-      { uid: 'a', role: 'admin', name: '', phone: '+919811111111' },
-      { uid: 'b', role: 'admin', name: 'Dev', phone: '+919822222222' },
-      { uid: 'g', role: 'guest', name: 'Priya', phone: '' },
-    ], 'rep');
-    expect(rows).toEqual([
-      { phone: '+919811111111', name: '', joined: false },
-      { phone: '+919822222222', name: 'Dev', joined: true },
-    ]);
-  });
-});
-
 describe('isRepresentative', () => {
   it('needs the claim to be exactly true', () => {
     expect(isRepresentative({ representative: true })).toBe(true);
@@ -52,15 +37,15 @@ describe('dayTime', () => {
 
 describe('editForm', () => {
   const page = {
-    wedding: { title: 'Isha & Om', city: 'Pune', startsAt: new Date('2026-12-02T18:30:00Z'), endsAt: new Date('2026-12-04T18:29:00Z'), representativeId: 'rep' },
+    wedding: { title: 'Isha & Om', city: 'Pune', startsAt: new Date('2026-12-02T18:30:00Z'), endsAt: new Date('2026-12-04T18:29:00Z') },
     functions: [{ name: 'Haldi', startsAt: new Date('2026-12-03T05:00:00Z'), timeTbd: false, place: 'Lawn', mapLink: 'https://maps.app.goo.gl/x' }, { name: 'Pheras', startsAt: new Date('2026-12-02T18:30:00Z'), timeTbd: true, place: 'Pune' }],
-    members: [{ uid: 'rep', role: 'admin', phone: '+911' }, { uid: 'a', role: 'admin', phone: '+919811111111' }, { uid: 'g', role: 'guest', phone: '+912' }],
+    couplePhones: ['+919811111111'],
   };
-  it('fills the New Wedding form in India time; untimed functions have no time; the Representative is not listed as an admin', () => {
+  it('fills the New Wedding form in India time; untimed functions have no time', () => {
     expect(editForm(page)).toEqual({
       couple: ['Isha', 'Om'], city: 'Pune', from: '2026-12-03', to: '2026-12-04',
       functions: [{ name: 'Haldi', at: '2026-12-03T10:30', venue: 'Lawn', mapLink: 'https://maps.app.goo.gl/x' }, { name: 'Pheras', at: '', venue: 'Pune', mapLink: '' }],
-      admins: ['+919811111111'],
+      couplePhones: ['+919811111111'],
     });
   });
 });
@@ -72,13 +57,13 @@ describe('photos and Guests', () => {
     expect(daysLeft(at, d('2026-12-29T11:00:00Z'))).toBe(2);
     expect(daysLeft(at, d('2027-01-05T10:00:00Z'))).toBe(1);
   });
-  it('lists Guests without admins, latest first, by Bio name when there is one', () => {
+  it('lists everyone, latest first, by Bio name when there is one, and says who is Family', () => {
     const rows = guestRows([
-      { uid: 'a', role: 'admin', name: 'Admin' },
+      { uid: 'f', role: 'family', name: 'Sunita', joinedAt: d('2026-11-30T00:00:00Z') },
       { uid: 'g', role: 'guest', name: 'old', bio: { name: 'Priya' }, uploads: 3, joinedAt: d('2026-12-01T00:00:00Z') },
       { uid: 'n', role: 'guest', name: '', bio: null, joinedAt: d('2026-12-02T00:00:00Z') },
     ]);
-    expect(rows.map((r) => [r.uid, r.name, r.uploads])).toEqual([['n', '', 0], ['g', 'Priya', 3]]);
+    expect(rows.map((r) => [r.uid, r.name, r.uploads, r.family])).toEqual([['n', '', 0, false], ['g', 'Priya', 3, false], ['f', 'Sunita', 0, true]]);
   });
   it('only lets web addresses become links', () => {
     expect(webUrl('https://x.test/a.jpg')).toBe('https://x.test/a.jpg');

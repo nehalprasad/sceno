@@ -11,7 +11,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } fr
 import { createWedding, updateWedding, FUNCTIONS, FUNCTIONS_HI, MAX_DAYS, joinLink, WeddingFormError, type WeddingForm } from '../../shared/wedding.mjs';
 import { auth, call, emulated } from './firebase';
 import { answerCodeRequest, changeCardCode, issuePasses, listCodeRequests, listPasses, myWeddings, weddingAccount, weddingPage, type CodeRequest, type PersonalPass, type Wedding } from './data';
-import { adminRows, dateRange, dayTime, editForm, isRepresentative, isStaff, STATUS_LABEL, weddingStatus } from './model';
+import { dateRange, dayTime, editForm, isRepresentative, isStaff, STATUS_LABEL, weddingStatus } from './model';
 import { guestsView } from './guestsView';
 import { waitingCount } from './moderation';
 import { patrikaView } from './patrikaView';
@@ -94,10 +94,10 @@ function fnRow(name: string, i: number) {
       <div class="pin"><label for="fnm${i}">Maps pin</label><input id="fnm${i}" type="url" inputmode="url" placeholder="Paste the venue’s Google Maps link"></div>
     </div></div>`;
 }
-const adminInput = (n: number, phone = '') => `<div class="admin-row"><label class="sr" for="ad${n}">Admin phone ${n + 1}</label><input id="ad${n}" type="tel" inputmode="tel" placeholder="+91 98111 11111" value="${esc(phone)}" data-admin><button class="btn link" type="button" data-remove>Remove</button></div>`;
+const phoneInput = (n: number, phone = '') => `<div class="phone-row"><label class="sr" for="ph${n}">Phone number ${n + 1}</label><input id="ph${n}" type="tel" inputmode="tel" placeholder="+91 98111 11111" value="${esc(phone)}" data-phone><button class="btn link" type="button" data-remove>Remove</button></div>`;
 const FIELD_MSG: Record<string, string> = {
   couple: 'Enter both names of the Couple.', city: 'Enter the city.', from: 'Choose the first day.',
-  to: `The last day must be on or after the first, and within ${MAX_DAYS} days.`, admins: 'Check the admins’ phone numbers. Use the full number, like +91 98111 11111.',
+  to: `The last day must be on or after the first, and within ${MAX_DAYS} days.`, couplePhones: 'Check the Couple’s phone numbers. Use the full number, like +91 98111 11111.',
   functions: 'Check the functions’ dates and times.',
   map: 'Paste the whole Maps link, starting with https://.',
 };
@@ -110,7 +110,7 @@ function refusal(e: unknown) {
   const named = m.match(/^(has_photos|outside):(.+?)(?: \[\d+\])?$/);
   if (named?.[1] === 'has_photos') return `${named[2]} already has photos, so it can’t be removed. Tick it again to keep it.`;
   if (named?.[1] === 'outside') return `${named[2]}’s date and time must fall within the Wedding dates.`;
-  return /^phone/.test(m) ? FIELD_MSG.admins : /^dates/.test(m) ? FIELD_MSG.to : errorText(e);
+  return /^phone/.test(m) ? FIELD_MSG.couplePhones : /^dates/.test(m) ? FIELD_MSG.to : errorText(e);
 }
 
 const newView = () => formView();
@@ -125,13 +125,13 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
       <div class="grid2"><div><label for="c0">Name</label><input id="c0" autocomplete="off" autofocus value="${esc(f?.couple[0])}"></div><div><label for="c1">Name</label><input id="c1" autocomplete="off" value="${esc(f?.couple[1])}"></div></div>
       <div class="grid2"><div><label for="dates">Wedding dates</label><input id="dates" placeholder="Pick the first and last day"><input type="hidden" id="from"><input type="hidden" id="to"></div><div><label for="city">City</label><input id="city" value="${esc(f?.city)}"></div></div>
     </section>
-    <section class="panel"><h2>Functions</h2><p class="note">Tick the ones this Wedding has. Leave the time empty if it isn’t fixed yet; the Couple’s admins can add it later.</p>
+    <section class="panel"><h2>Functions</h2><p class="note">Tick the ones this Wedding has. Leave the time empty if it isn’t fixed yet; you can add it later with Edit.</p>
       <div class="fn-grid">${FUNCTIONS.map(fnRow).join('')}</div>
       ${edit ? '' : '<label class="check"><input type="checkbox" id="priv"> Pheras for family only</label>'}
     </section>
-    <section class="panel"><h2>Admins</h2><p class="note">Phone numbers of the people who run the Wedding in the app with you, usually the Couple or their family.</p>
-      <div id="admins">${(f?.admins.length ? f.admins : ['']).map((p, i) => adminInput(i, p)).join('')}</div>
-      <button class="btn ghost small" type="button" id="addAdmin">Add admin</button>
+    <section class="panel"><h2>Couple’s phone numbers</h2><p class="note">Only so Sceno can contact them. The Couple join with a Pass code, like every Guest.</p>
+      <div id="phones">${(f?.couplePhones.length ? f.couplePhones : ['']).map((p, i) => phoneInput(i, p)).join('')}</div>
+      <button class="btn ghost small" type="button" id="addPhone">Add number</button>
     </section>
     ${edit ? '' : `<section class="panel"><h2>Gate passes</h2>
       <p class="note">The Wedding gets one card code for the table card, QR and invite. Personal codes each let one Guest in.</p>
@@ -171,9 +171,9 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
       $<HTMLInputElement>(`#fnm${i}`).value = fn.mapLink;
     }
   }
-  let n = Math.max(1, f?.admins.length ?? 0);
-  $('#addAdmin').onclick = () => { $('#admins').insertAdjacentHTML('beforeend', adminInput(n)); $<HTMLInputElement>(`#ad${n++}`).focus(); };
-  $('#admins').onclick = (ev) => { const b = (ev.target as HTMLElement).closest('[data-remove]'); if (b) b.parentElement!.remove(); };
+  let n = Math.max(1, f?.couplePhones.length ?? 0);
+  $('#addPhone').onclick = () => { $('#phones').insertAdjacentHTML('beforeend', phoneInput(n)); $<HTMLInputElement>(`#ph${n++}`).focus(); };
+  $('#phones').onclick = (ev) => { const b = (ev.target as HTMLElement).closest('[data-remove]'); if (b) b.parentElement!.remove(); };
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const v = (id: string) => $<HTMLInputElement>(`#${id}`).value;
@@ -181,7 +181,7 @@ function formView(edit?: { id: string; form: ReturnType<typeof editForm> }) {
       couple: [v('c0'), v('c1')], city: v('city'), from: v('from'), to: v('to'), private: !edit && $<HTMLInputElement>('#priv').checked,
       functions: FUNCTIONS.map((name, i) => ({ name, at: v(`fnat${i}`), venue: v(`fnv${i}`), mapLink: v(`fnm${i}`), on: $<HTMLInputElement>(`#fn${i}`).checked }))
         .filter((f) => f.on).map(({ name, at, venue, mapLink }) => ({ name, at, venue, mapLink })),
-      admins: [...app.querySelectorAll<HTMLInputElement>('[data-admin]')].map((i) => i.value),
+      couplePhones: [...app.querySelectorAll<HTMLInputElement>('[data-phone]')].map((i) => i.value),
     };
     const err = $('#err');
     const label = edit ? 'Save' : 'Create Wedding';
@@ -214,8 +214,7 @@ async function weddingView(id: string) {
   loading();
   const [page, passes, requests, account, waiting] = await Promise.all([weddingPage(id), listPasses(id), listCodeRequests(id), weddingAccount(id), waitingCount(id)]);
   if (!page) { show('<a class="back" href="#/">All Weddings</a><h1>Wedding not found</h1>'); return; }
-  const { wedding: w, functions, members } = page;
-  const admins = adminRows(members, w.representativeId);
+  const { wedding: w, functions, couplePhones } = page;
   const card = passes.card;
   const used = passes.personal.filter((p) => p.used).length;
   show(`${weddingHead(w, '', waiting, staff)}
@@ -232,9 +231,8 @@ async function weddingView(id: string) {
       <section class="panel" aria-labelledby="fn-h"><h2 id="fn-h">Functions</h2>
         <ul class="fns">${functions.map((f) => `<li><span class="fn-name">${esc(f.name)}</span><span class="meta">${f.timeTbd ? 'Time not set' : esc(dayTime(f.startsAt))} · ${esc(f.place)}${f.mapLink ? ` · <a href="${esc(f.mapLink)}" target="_blank" rel="noopener">Map</a>` : ''}</span></li>`).join('')}</ul>
       </section>
-      <section class="panel" aria-labelledby="ad-h"><h2 id="ad-h">Admins</h2>
-        ${admins.length ? `<table class="admins"><tbody>${admins.map((a) => `<tr><td class="num">${esc(a.phone)}</td><td>${esc(a.name)}</td><td class="${a.joined ? 'ok' : 'wait'}">${a.joined ? 'Joined' : 'Not yet'}</td></tr>`).join('')}</tbody></table>`
-          : '<p class="note">No admins besides you.</p>'}
+      <section class="panel" aria-labelledby="ph-h"><h2 id="ph-h">Couple’s phone numbers</h2>
+        ${couplePhones.length ? `<ul class="fns">${couplePhones.map((p) => `<li><a class="num" href="tel:${esc(p)}">${esc(p)}</a></li>`).join('')}</ul>` : '<p class="note">None yet. Add them with Edit.</p>'}
       </section>
       ${weddingAccountCard(account, w.photos)}
     </div>

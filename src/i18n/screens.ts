@@ -1,8 +1,5 @@
 // Strings for screens after milestone 1. Same shape in both languages.
 export const screensEn = {
-  inviteMsg: {
-    wedding: '🪔 *Shubh Vivah* 🪔\n\nWith the blessings of our elders, we joyfully invite you and your family to the wedding of\n\n✨ *{{name}}* ✨\n\n📅 {{dates}}\n📍 {{city}}\n\nYour presence and blessings will make our celebrations complete 🙏\n\nSee every ceremony on Sceno and add the photos you click, so the whole family can relive each moment:',
-  },
   welcome: {
     tagline: 'Every photo from your wedding, in one place',
     pitch: 'For weddings only. Guests join from WhatsApp and every photo from every function lands in one album.',
@@ -19,11 +16,6 @@ export const screensEn = {
   },
   editEvent: {
     timeTbd: 'Time not set',
-    addTitle: 'Add a function', editTitle: 'Edit this function', name: 'Name', day: 'Day', start: 'Starts', end: 'Ends (optional)',
-    place: 'Place', placePh: 'Courtyard, Rambagh Palace', dress: 'Dress code', dressPh: 'Yellow; old clothes welcome',
-    note: 'Note for guests', notePh: 'Anything guests should know', colour: 'Colour', privateSub: 'Only family sees it and its photos',
-    notSet: 'Not set', clear: 'Clear', errName: 'Give this function a name, like Haldi or Sangeet.', errTime: 'Pick the day.',
-    delete: 'Delete this function', cantDelete: "Can't delete yet", cantDeleteSub_one: 'It has {{count}} photo. Move or delete it first.', cantDeleteSub_other: 'It has {{count}} photos. Move or delete them first.',
   },
   bio: {
     title: 'Your Bio', sub: 'Fill in your Bio to download photos. You can upload without one.',
@@ -32,8 +24,8 @@ export const screensEn = {
   photo: {
     close: 'Close', counter: '{{n}} of {{total}}', swipe: 'Swipe for next · pinch or double-tap to zoom', swipeWeb: 'Use ← and → for next · double-click to zoom', prev: 'Previous photo', next: 'Next photo',
     meta: '{{date}} · {{time}} · by {{name}}', download: 'Download', shareWa: 'Share on WhatsApp', report: 'Report',
-    admin: 'Admin', hide: 'Hide', delete: 'Delete', reported: 'Thanks. An admin will look at it.',
-    saved: 'Saved to your photos', downloaded: 'Downloaded', hidden: 'Photo hidden', deleted: 'Photo deleted',
+    linkCopied: 'Link copied', reported: 'Thanks for telling us.',
+    saved: 'Saved to your photos', downloaded: 'Downloaded',
   },
   upload: {
     cancel: 'Cancel', pickTitle: 'Add your photos', pickBody: 'Pick photos from any function. We sort them into Haldi, Mehendi and the rest by the time they were taken.',
@@ -67,7 +59,7 @@ export const screensEn = {
   },
   myEvents: {
     title: 'My weddings', now: 'Happening now', comingUp: 'Coming up', albums: 'Albums',
-    role: { guest: 'Guest', family: 'Family', coadmin: 'Co-admin', admin: 'Admin' }, live: 'Live: {{name}}', liveBadge: 'Live',
+    live: 'Live: {{name}}', liveBadge: 'Live',
     parts_one: '{{count}} function', parts_other: '{{count}} functions', joined: '{{count}} joined',
   },
   notif: {
@@ -90,51 +82,9 @@ export const screensEn = {
     help: 'Help', support: 'Help and support', supportSub: 'WhatsApp us', policy: 'Privacy policy and terms', version: 'Version {{v}}',
     deleteAcct: 'Delete my account and uploads',
   },
-  dash: {
-    youreAdmin: "You're the admin", guests_one: 'guest joined', guests_other: 'guests joined', photos: 'photos', uploaders: 'uploaders',
-    waiting: '{{count}} photos waiting', waitingSub: 'Approve, hide or delete', review: 'Review', deleted: 'Deleted and hidden photos ({{count}})',
-    events: 'Functions', addEvent: 'Add function', edit: 'Edit', private: 'Private', tonight: 'Tonight {{time}}',
-    invite: 'Invite guests', guestsRoles: 'Guests and roles', story: 'The Story', storyWedding: 'The Wedding Story', storySub: 'Publish when the last function ends',
-    publish: 'Publish', published: 'Published', publishConfirm: 'Everyone in the album gets the finished story on WhatsApp.',
-  },
-  invite: {
-    title: 'Invite guests', yours: 'Your invitation', card: 'Invite card', cardSub: 'Image or PDF', video: 'Invite video', videoSub: 'Uploaded', videoMax: '30 s max',
-    none: 'None', noneSub: 'Use cover', preview: 'WhatsApp preview',
-    message: "You're invited, {{dates}} in {{city}}. Join us on the app to keep track of every function, get the itinerary and share your photos:",
-    captionCopied: 'Message copied. Paste it as the caption in WhatsApp.',
-    qrScan: 'Scan to join and add your photos', qrSaved: 'QR saved to your photos', qrDownloaded: 'QR downloaded', shareEvent: 'Share wedding',
-    editMsg: 'Edit message', copy: 'Copy link', copied: 'Link copied', saveQr: 'Save QR', share: 'Share on WhatsApp',
-    shareHint: 'Send to a group, or pick contacts for invites to chosen functions only.',
-    joined: 'Joined', uploaded: 'Uploaded photos', notJoined: 'Not joined yet', remind: 'Remind {{count}}',
-    guestsInvite: 'Guests can invite too. Anyone in the album can forward the link to friends who were there, so their photos land here as well.',
-  },
-  guests: {
-    title: 'Guests', search: 'Search guests by name', joined: 'Joined {{count}}', notJoined: 'Not joined {{count}}',
-    sort: 'Most uploads first', admins_one: '{{count}} admin', admins_other: '{{count}} admins', uploads: '{{count}} uploads', allEvents: 'All functions',
-    more: 'More options for {{name}}', makeCo: 'Make admin', makeGuest: 'Make guest', remove: 'Remove from wedding',
-    pendingTitle: "{{count}} guests haven't joined yet", pendingSub: 'Send them the invite link again', remind: 'Remind on WhatsApp',
-    invited: 'Invited {{when}}',
-  },
-  moderate: {
-    title: 'Delete photos', cancel: 'Cancel', selected: '{{count}} selected', adminView: 'Admin view · {{count}} photos',
-    confirmTitle_one: 'Delete {{count}} photo?', confirmTitle_other: 'Delete {{count}} photos?',
-    confirmBody: "They'll be removed from {{name}} and the story for every guest. Uploaders aren't told. You can restore them from Deleted for 30 days.",
-    del_one: 'Delete {{count}} photo', del_other: 'Delete {{count}} photos', hide: 'Hide instead', hideNote: 'Hidden photos stay with the uploader but leave the album.',
-    tapToSelect: 'Tap photos to select them.',
-  },
-  deleted: {
-    title: 'Deleted', select: 'Select', tabDeleted: 'Deleted {{count}}', tabHidden: 'Hidden {{count}}',
-    note: 'Deleted photos are removed for good after 30 days. Restore them before then to put them back in the album.',
-    hiddenNote: 'Hidden photos are out of the album but kept. Restore puts them back.',
-    count_one: '{{count}} photo', count_other: '{{count}} photos', daysLeft_one: '{{count}} day left', daysLeft_other: '{{count}} days left',
-    restore: 'Restore', forever: 'Delete forever', foreverConfirm: 'These photos will be gone for everyone and cannot be recovered.', empty: 'Nothing here.',
-  },
 };
 
 export const screensHi: typeof screensEn = {
-  inviteMsg: {
-    wedding: '🪔 *शुभ विवाह* 🪔\n\nबड़ों के आशीर्वाद से, हम आपको सपरिवार सादर आमंत्रित करते हैं\n\n✨ *{{name}}* ✨\n\nके विवाह समारोह में।\n\n📅 {{dates}}\n📍 {{city}}\n\nआपकी उपस्थिति और आशीर्वाद से ही हमारी ख़ुशियाँ पूरी होंगी 🙏\n\nSceno पर हर रस्म का कार्यक्रम देखें और अपनी खींची हर फ़ोटो जोड़ें, ताकि पूरा परिवार हर पल फिर से जी सके:',
-  },
   welcome: {
     tagline: 'आपकी शादी की हर फ़ोटो, एक जगह',
     pitch: 'सिर्फ़ शादियों के लिए। मेहमान व्हाट्सऐप से जुड़ते हैं और हर फ़ंक्शन की हर फ़ोटो एक एल्बम में आती है।',
@@ -151,11 +101,6 @@ export const screensHi: typeof screensEn = {
   },
   editEvent: {
     timeTbd: 'समय तय नहीं',
-    addTitle: 'नया फ़ंक्शन जोड़ें', editTitle: 'यह फ़ंक्शन बदलें', name: 'नाम', day: 'दिन', start: 'शुरू', end: 'ख़त्म (ज़रूरी नहीं)',
-    place: 'जगह', placePh: 'आंगन, रामबाग पैलेस', dress: 'पहनावा', dressPh: 'पीला; पुराने कपड़े चलेंगे',
-    note: 'मेहमानों के लिए नोट', notePh: 'कुछ भी जो मेहमानों को पता होना चाहिए', colour: 'रंग', privateSub: 'सिर्फ़ परिवार इसे और इसकी फ़ोटो देखेगा',
-    notSet: 'तय नहीं', clear: 'हटाएँ', errName: 'इस फ़ंक्शन का नाम लिखें, जैसे Haldi या Sangeet।', errTime: 'दिन चुनें।',
-    delete: 'यह फ़ंक्शन हटाएँ', cantDelete: 'अभी नहीं हटा सकते', cantDeleteSub_one: 'इसमें {{count}} फ़ोटो है। पहले उसे हटाएँ या दूसरी जगह डालें।', cantDeleteSub_other: 'इसमें {{count}} फ़ोटो हैं। पहले उन्हें हटाएँ या दूसरी जगह डालें।',
   },
   bio: {
     title: 'आपका Bio', sub: 'फ़ोटो डाउनलोड करने के लिए अपना Bio भरें। अपलोड बिना Bio के भी कर सकते हैं।',
@@ -164,8 +109,8 @@ export const screensHi: typeof screensEn = {
   photo: {
     close: 'बंद करें', counter: '{{total}} में से {{n}}', swipe: 'अगली फ़ोटो के लिए स्वाइप करें · ज़ूम के लिए पिंच या दो बार टैप करें', swipeWeb: 'अगली फ़ोटो के लिए ← और → दबाएँ · ज़ूम के लिए दो बार क्लिक करें', prev: 'पिछली फ़ोटो', next: 'अगली फ़ोटो',
     meta: '{{date}} · {{time}} · {{name}} ने भेजी', download: 'डाउनलोड', shareWa: 'WhatsApp पर भेजें', report: 'रिपोर्ट',
-    admin: 'एडमिन', hide: 'छिपाएँ', delete: 'हटाएँ', reported: 'धन्यवाद। एडमिन इसे देखेंगे।',
-    saved: 'आपकी फ़ोटो में सेव हो गई', downloaded: 'डाउनलोड हो गई', hidden: 'फ़ोटो छिपा दी', deleted: 'फ़ोटो हटा दी',
+    linkCopied: 'लिंक कॉपी हो गया', reported: 'बताने के लिए धन्यवाद।',
+    saved: 'आपकी फ़ोटो में सेव हो गई', downloaded: 'डाउनलोड हो गई',
   },
   upload: {
     cancel: 'रद्द करें', pickTitle: 'अपनी फ़ोटो जोड़ें', pickBody: 'किसी भी फ़ंक्शन की फ़ोटो चुनें। खींचे जाने के समय से हम उन्हें Haldi, Mehendi वगैरह में बाँट देंगे।',
@@ -199,7 +144,7 @@ export const screensHi: typeof screensEn = {
   },
   myEvents: {
     title: 'मेरी शादियाँ', now: 'अभी चल रहे', comingUp: 'आने वाले', albums: 'एल्बम',
-    role: { guest: 'मेहमान', family: 'परिवार', coadmin: 'सह-एडमिन', admin: 'एडमिन' }, live: 'अभी: {{name}}', liveBadge: 'अभी',
+    live: 'अभी: {{name}}', liveBadge: 'अभी',
     parts_one: '{{count}} फ़ंक्शन', parts_other: '{{count}} फ़ंक्शन', joined: '{{count}} जुड़े',
   },
   notif: {
@@ -222,69 +167,12 @@ export const screensHi: typeof screensEn = {
     help: 'मदद', support: 'मदद और सहायता', supportSub: 'WhatsApp करें', policy: 'निजता नीति और शर्तें', version: 'वर्ज़न {{v}}',
     deleteAcct: 'मेरा अकाउंट और अपलोड मिटाएँ',
   },
-  dash: {
-    youreAdmin: 'आप एडमिन हैं', guests_one: 'मेहमान जुड़ा', guests_other: 'मेहमान जुड़े', photos: 'फ़ोटो', uploaders: 'ने फ़ोटो डालीं',
-    waiting: '{{count}} फ़ोटो इंतज़ार में', waitingSub: 'मंज़ूर करें, छिपाएँ या हटाएँ', review: 'देखें', deleted: 'हटाई और छिपाई फ़ोटो ({{count}})',
-    events: 'फ़ंक्शन', addEvent: 'फ़ंक्शन जोड़ें', edit: 'बदलें', private: 'निजी', tonight: 'आज रात {{time}}',
-    invite: 'मेहमान बुलाएँ', guestsRoles: 'मेहमान और भूमिकाएँ', story: 'पूरी कहानी', storyWedding: 'शादी की कहानी', storySub: 'आख़िरी फ़ंक्शन के बाद प्रकाशित करें',
-    publish: 'प्रकाशित करें', published: 'प्रकाशित', publishConfirm: 'एल्बम के हर व्यक्ति को पूरी कहानी व्हाट्सऐप पर मिलेगी।',
-  },
-  invite: {
-    title: 'मेहमान बुलाएँ', yours: 'आपका न्योता', card: 'न्योता कार्ड', cardSub: 'इमेज या PDF', video: 'न्योता वीडियो', videoSub: 'अपलोड हो गया', videoMax: 'अधिकतम 30 सेकंड',
-    none: 'कोई नहीं', noneSub: 'कवर लगाएँ', preview: 'व्हाट्सऐप में ऐसा दिखेगा',
-    message: 'आप आमंत्रित हैं, {{dates}}, {{city}} में। हर फ़ंक्शन की जानकारी, कार्यक्रम-सूची और अपनी फ़ोटो शेयर करने के लिए ऐप पर जुड़ें:',
-    captionCopied: 'मैसेज कॉपी हो गया। व्हाट्सऐप में कैप्शन में पेस्ट करें।',
-    qrScan: 'जुड़ने और फ़ोटो डालने के लिए स्कैन करें', qrSaved: 'QR आपकी फ़ोटो में सेव हो गया', qrDownloaded: 'QR डाउनलोड हो गया', shareEvent: 'शादी शेयर करें',
-    editMsg: 'मैसेज बदलें', copy: 'लिंक कॉपी करें', copied: 'लिंक कॉपी हो गया', saveQr: 'QR सेव करें', share: 'व्हाट्सऐप पर भेजें',
-    shareHint: 'किसी ग्रुप में भेजें, या चुने हुए फ़ंक्शन के लिए कॉन्टैक्ट चुनें।',
-    joined: 'जुड़े', uploaded: 'फ़ोटो डालीं', notJoined: 'अभी नहीं जुड़े', remind: '{{count}} को याद दिलाएँ',
-    guestsInvite: 'मेहमान भी बुला सकते हैं। एल्बम में कोई भी लिंक उन दोस्तों को भेज सकता है जो वहाँ थे, ताकि उनकी फ़ोटो भी यहाँ आएँ।',
-  },
-  guests: {
-    title: 'मेहमान', search: 'नाम से मेहमान ढूँढें', joined: 'जुड़े {{count}}', notJoined: 'नहीं जुड़े {{count}}',
-    sort: 'सबसे ज़्यादा अपलोड पहले', admins_one: '{{count}} एडमिन', admins_other: '{{count}} एडमिन', uploads: '{{count}} अपलोड', allEvents: 'सभी फ़ंक्शन',
-    more: '{{name}} के और विकल्प', makeCo: 'एडमिन बनाएँ', makeGuest: 'मेहमान बनाएँ', remove: 'शादी से हटाएँ',
-    pendingTitle: '{{count}} मेहमान अभी नहीं जुड़े', pendingSub: 'उन्हें न्योते का लिंक फिर भेजें', remind: 'व्हाट्सऐप पर याद दिलाएँ',
-    invited: '{{when}} बुलाया',
-  },
-  moderate: {
-    title: 'फ़ोटो हटाएँ', cancel: 'रद्द करें', selected: '{{count}} चुनी गईं', adminView: 'एडमिन व्यू · {{count}} फ़ोटो',
-    confirmTitle_one: '{{count}} फ़ोटो हटाएँ?', confirmTitle_other: '{{count}} फ़ोटो हटाएँ?',
-    confirmBody: 'ये {{name}} और पूरी कहानी से हर मेहमान के लिए हट जाएँगी। अपलोड करने वाले को नहीं बताया जाएगा। 30 दिन तक "हटाई गई" से वापस ला सकते हैं।',
-    del_one: '{{count}} फ़ोटो हटाएँ', del_other: '{{count}} फ़ोटो हटाएँ', hide: 'इसके बजाय छिपाएँ', hideNote: 'छिपी फ़ोटो अपलोड करने वाले के पास रहती हैं, एल्बम से हट जाती हैं।',
-    tapToSelect: 'चुनने के लिए फ़ोटो पर टैप करें।',
-  },
-  deleted: {
-    title: 'हटाई गई', select: 'चुनें', tabDeleted: 'हटाई गई {{count}}', tabHidden: 'छिपी {{count}}',
-    note: 'हटाई गई फ़ोटो 30 दिन बाद हमेशा के लिए मिट जाती हैं। उससे पहले वापस लाकर एल्बम में डालें।',
-    hiddenNote: 'छिपी फ़ोटो एल्बम से बाहर हैं पर रखी हुई हैं। वापस लाने पर दिखने लगेंगी।',
-    count_one: '{{count}} फ़ोटो', count_other: '{{count}} फ़ोटो', daysLeft_one: '{{count}} दिन बाक़ी', daysLeft_other: '{{count}} दिन बाक़ी',
-    restore: 'वापस लाएँ', forever: 'हमेशा के लिए हटाएँ', foreverConfirm: 'ये फ़ोटो सबके लिए मिट जाएँगी और वापस नहीं आएँगी।', empty: 'यहाँ कुछ नहीं।',
-  },
 };
 
 /** Part editor: map link and cover (English and Hindi only; other languages fall back to English). */
 export const partMediaEn = {
-  map: 'Map link', mapPh: 'Paste a Google or Apple Maps link, or type an address',
-  cover: 'Cover', coverSub: 'A photo or a teaser video up to 30 seconds. Shown whole, never cropped.',
-  photo: 'Photo', video: 'Video', remove: 'Remove', play: 'Play teaser', pause: 'Pause teaser',
+  play: 'Play teaser', pause: 'Pause teaser',
 };
 export const partMediaHi: typeof partMediaEn = {
-  map: 'नक्शे का लिंक', mapPh: 'Google या Apple Maps का लिंक डालें, या पता लिखें',
-  cover: 'कवर', coverSub: 'एक फ़ोटो या 30 सेकंड तक का टीज़र वीडियो। पूरा दिखेगा, कटेगा नहीं।',
-  photo: 'फ़ोटो', video: 'वीडियो', remove: 'हटाएँ', play: 'टीज़र चलाएँ', pause: 'टीज़र रोकें',
-};
-
-/** Per-guest invites and upload approval (English and Hindi only; other languages fall back to English). */
-export const accessEn = {
-  chosen: 'Invite to chosen functions', chosenSub: 'Pick the functions this link opens. Guests who join with it see only those.',
-  shareLink: 'Share link', pickOne: 'Pick at least one function', parts: 'Functions they can see', all: 'All functions', save: 'Save',
-  hold: 'Hold uploads for approval', holdSub: "Guests' new photos wait here until you approve them",
-  pendingTab: 'Waiting {{count}}', approve: 'Approve', waitingNote: 'Only you and the uploader can see these until you approve them.',
-};
-export const accessHi: typeof accessEn = {
-  chosen: 'चुने हुए फ़ंक्शन के लिए बुलाएँ', chosenSub: 'चुनें कि यह लिंक कौन-से फ़ंक्शन खोले। इससे जुड़ने वाले मेहमान सिर्फ़ वही देखेंगे।',
-  shareLink: 'लिंक भेजें', pickOne: 'कम से कम एक फ़ंक्शन चुनें', parts: 'कौन-से फ़ंक्शन दिखें', all: 'सभी फ़ंक्शन', save: 'सेव करें',
-  hold: 'अपलोड मंज़ूरी के बाद दिखें', holdSub: 'मेहमानों की नई फ़ोटो आपकी मंज़ूरी तक यहाँ रुकेंगी',
-  pendingTab: 'रुकी हुई {{count}}', approve: 'मंज़ूर करें', waitingNote: 'मंज़ूरी से पहले ये सिर्फ़ आपको और अपलोड करने वाले को दिखती हैं।',
+  play: 'टीज़र चलाएँ', pause: 'टीज़र रोकें',
 };

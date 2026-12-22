@@ -7,9 +7,6 @@ import type { Celebration, Photo, SubEvent } from '../types';
  */
 export const MOCK_NOW = new Date();
 
-/** Like the server: permanent deletes need a WhatsApp re-check in the last 5 minutes. */
-export const reverify = { at: 0 };
-
 const DAY = 24 * 60 * 60 * 1000;
 const at = (days: number, hour: number) => {
   const d = new Date(MOCK_NOW.getTime() + days * DAY);
@@ -26,7 +23,6 @@ export const celebrations: Celebration[] = [
     startsAt: at(-2, 10),
     endsAt: at(12, 23),
     coverAccent: '#E8A0B4',
-    myRole: 'admin',
     kind: 'wedding',
     published: true,
     joinCode: 'aarav-meera',

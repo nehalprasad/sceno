@@ -1,4 +1,4 @@
-import { collection, collectionGroup, doc, getDoc, getDocs, query, where, type Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where, type Timestamp } from 'firebase/firestore';
 import { call, db } from './firebase';
 import type { MemberLike } from './model';
 
@@ -20,23 +20,20 @@ const toWedding = (id: string, d: Record<string, any>): Wedding => ({
   holdUploads: d.holdUploads === true,
 });
 
-/** The Weddings this Representative created: their own admin memberships (the query the rules allow), then the Weddings they set up. */
+/** The Weddings this Representative set up, the latest first. */
 export async function myWeddings(uid: string): Promise<Wedding[]> {
-  const ms = await getDocs(query(collectionGroup(db, 'members'), where('uid', '==', uid)));
-  const ws = await Promise.all(ms.docs.filter((m) => m.get('role') === 'admin').map((m) => getDoc(m.ref.parent.parent!)));
-  return ws.filter((w) => w.exists() && w.get('representativeId') === uid)
-    .map((w) => toWedding(w.id, w.data()!))
-    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+  const ws = await getDocs(query(collection(db, 'celebrations'), where('representativeId', '==', uid)));
+  return ws.docs.map((w) => toWedding(w.id, w.data())).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
 }
 
 export async function weddingPage(id: string) {
   const ref = doc(db, 'celebrations', id);
-  const [w, subs, members] = await Promise.all([getDoc(ref), getDocs(collection(ref, 'subEvents')), getDocs(collection(ref, 'members'))]);
+  const [w, subs, members, contact] = await Promise.all([getDoc(ref), getDocs(collection(ref, 'subEvents')), getDocs(collection(ref, 'members')), getDoc(doc(ref, 'private', 'contact'))]);
   if (!w.exists()) return null;
   const functions: WeddingFunction[] = subs.docs.map((s) => ({
     id: s.id, name: s.get('name'), startsAt: (s.get('startsAt') as Timestamp).toDate(), timeTbd: !!s.get('timeTbd'), place: s.get('place')?.en ?? '', mapLink: s.get('mapLink') ?? '', photos: s.get('photoCount') ?? 0,
   })).sort((a, b) => Number(a.timeTbd) - Number(b.timeTbd) || a.startsAt.getTime() - b.startsAt.getTime()); // untimed last
-  return { wedding: toWedding(w.id, w.data()), functions, members: members.docs.map((m) => ({ ...m.data(), uid: m.id, joinedAt: (m.get('joinedAt') as Timestamp | undefined)?.toDate() }) as MemberLike) };
+  return { wedding: toWedding(w.id, w.data()), functions, couplePhones: (contact.get('couplePhones') as string[] | undefined) ?? [], members: members.docs.map((m) => ({ ...m.data(), uid: m.id, joinedAt: (m.get('joinedAt') as Timestamp | undefined)?.toDate() }) as MemberLike) };
 }
 
 /** A Guest asking for a new Pass code because theirs was used by someone else or turned off. */

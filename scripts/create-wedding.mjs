@@ -4,7 +4,8 @@
  * issueGatePasses), and prints the Wedding id, its card code and its personal codes.
  *
  *   node scripts/create-wedding.mjs --as rep@example.com --couple "Riya,Dev" --date 2026-12-03 [--to 2026-12-05] \
- *     --city Goa --functions "Haldi,Sangeet,Pheras" --admins "+919811111111,+919822222222" [--passes 10] [--private]
+ *     --city Goa --functions "Haldi,Sangeet,Pheras" --phones "+919811111111,+919822222222" [--passes 10] [--private]
+ *   --phones is the Couple's phone numbers, only for contacting them.
  *   --passes is how many one-time personal codes to issue (0 for none); the card code always comes.
  *
  * Emulators by default. For a real project set GCLOUD_PROJECT, GOOGLE_APPLICATION_CREDENTIALS and FIREBASE_API_KEY.
@@ -17,16 +18,16 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { admin, emulated, projectId } from './lib/target.mjs';
 import { createWedding, weddingRequest } from '../shared/wedding.mjs';
 
-const USAGE = 'Usage: node scripts/create-wedding.mjs --as <email> --couple "Name,Name" --date YYYY-MM-DD [--to YYYY-MM-DD] --city <city> [--functions "Haldi,Pheras"] [--admins "+91…,+91…"] [--passes 10] [--private]';
+const USAGE = 'Usage: node scripts/create-wedding.mjs --as <email> --couple "Name,Name" --date YYYY-MM-DD [--to YYYY-MM-DD] --city <city> [--functions "Haldi,Pheras"] [--phones "+91…,+91…"] [--passes 10] [--private]';
 const { values: v } = parseArgs({ options: {
   as: { type: 'string' }, couple: { type: 'string' }, date: { type: 'string' }, to: { type: 'string' }, city: { type: 'string' },
-  functions: { type: 'string', default: '' }, admins: { type: 'string', default: '' }, passes: { type: 'string', default: '10' },
+  functions: { type: 'string', default: '' }, phones: { type: 'string', default: '' }, passes: { type: 'string', default: '10' },
   private: { type: 'boolean', default: false },
 } });
 const list = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
-const form = { couple: list(v.couple ?? ''), city: v.city, from: v.date, to: v.to, private: v.private, functions: list(v.functions), admins: list(v.admins) };
+const form = { couple: list(v.couple ?? ''), city: v.city, from: v.date, to: v.to, private: v.private, functions: list(v.functions), couplePhones: list(v.phones) };
 const passes = Number(v.passes);
-try { weddingRequest(form); } catch (e) { console.error(`Bad --${e.field ?? '?'}. ${USAGE}`); process.exit(2); }
+try { weddingRequest(form); } catch (e) { console.error(`Bad --${{ couplePhones: 'phones', from: 'date' }[e.field] ?? e.field ?? '?'}. ${USAGE}`); process.exit(2); }
 if (!v.as || !Number.isInteger(passes) || passes < 0) { console.error(USAGE); process.exit(2); }
 const apiKey = emulated ? 'demo-key' : process.env.FIREBASE_API_KEY;
 if (!apiKey) { console.error('Set FIREBASE_API_KEY for a real project.'); process.exit(2); }

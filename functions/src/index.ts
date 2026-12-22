@@ -56,12 +56,6 @@ function signedIn(req: CallableRequest): string {
   if (!req.auth) throw new HttpsError('unauthenticated', 'sign_in');
   return req.auth.uid;
 }
-async function requireRole(cid: string, uid: string, roles: string[]) {
-  const m = await db.doc(`celebrations/${cid}/members/${uid}`).get();
-  if (!m.exists || !roles.includes(m.get('role'))) throw new HttpsError('permission-denied', 'not_allowed');
-  return m;
-}
-const ADMINS = ['admin', 'coadmin'];
 async function notify(uids: string[], kind: string, text: { en: string; hi: string }, link?: string) {
   for (let i = 0; i < uids.length; i += 400) {
     const b = db.batch();
@@ -195,9 +189,9 @@ function parseCouple(couple: unknown): string[] {
   if (names.length !== 2 || names.some((n) => !n)) throw new HttpsError('invalid-argument', 'couple');
   return names;
 }
-/** Admin phones, de-duplicated; refuses any that isn't a full international number. */
-function parsePhones(adminPhones: unknown): string[] {
-  const phones = [...new Set((Array.isArray(adminPhones) ? adminPhones : []).map((p) => String(p).replace(/[\s-]/g, '')))];
+/** The Couple's phone numbers, de-duplicated; refuses any that isn't a full international number. */
+function parsePhones(couplePhones: unknown): string[] {
+  const phones = [...new Set((Array.isArray(couplePhones) ? couplePhones : []).map((p) => String(p).replace(/[\s-]/g, '')))];
   if (phones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new HttpsError('invalid-argument', 'phone');
   return phones;
 }
@@ -228,41 +222,23 @@ async function claimJoinCode(slug: string, cid: string): Promise<string> {
   return cid;
 }
 
-/** Representatives carry the Auth custom claim `representative: true` (scripts/make-representative.mjs);
- * Staff (`staff: true`, scripts/make-staff.mjs) set up Weddings too. */
-function requireRepresentative(req: CallableRequest): string {
-  const uid = signedIn(req);
-  if (req.auth?.token.representative !== true && req.auth?.token.staff !== true) throw new HttpsError('permission-denied', 'not_representative');
-  return uid;
-}
-
-/** Whether the caller is the Representative (or Staff member) who set this Wedding up; isRep in firestore.rules. */
-async function isWeddingRepresentative(req: CallableRequest, cid: string): Promise<boolean> {
-  if (req.auth?.token.representative !== true && req.auth?.token.staff !== true) return false;
-  return (await db.doc(`celebrations/${cid}`).get()).get('representativeId') === req.auth.uid;
-}
-
-/** The Auth user for a phone number, created if they have never signed in. */
-async function uidForPhone(phone: string): Promise<{ uid: string; name: string }> {
-  const auth = getAuth();
-  const user = await auth.getUserByPhoneNumber(phone).catch(() => auth.createUser({ phoneNumber: phone }));
-  const uref = db.doc(`users/${user.uid}`);
-  const u = await uref.get();
-  if (!u.exists) await uref.set({ name: '', phone });
-  return { uid: user.uid, name: u.get('name') ?? '' };
-}
+/**
+ * The Couple's phone numbers, only so Sceno can contact them: they join with a Pass code like every Guest.
+ * Kept off the Wedding doc, which every Guest can read; only its Representative reads this one (firestore.rules).
+ */
+const contactRef = (cref: FirebaseFirestore.DocumentReference) => cref.collection('private').doc('contact');
 
 /**
  * A Representative creates a Wedding (scripts/create-wedding.mjs until the web tool, decision 09).
- * The Representative and every admin phone become admins; the Couple does no setup.
+ * It starts with no one in it: Guests, the Couple included, join with a Pass code. The Representative runs it from the website.
  */
 export const createCelebration = onCall(async (req) => {
   const uid = requireRepresentative(req);
-  const { couple, city, private: priv, startsAt, endsAt, functions, adminPhones } = req.data as {
-    couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: FunctionInput[]; adminPhones?: string[];
+  const { couple, city, private: priv, startsAt, endsAt, functions, couplePhones } = req.data as {
+    couple: string[]; city: string; private?: boolean; startsAt?: string; endsAt?: string; functions?: FunctionInput[]; couplePhones?: string[];
   };
   const names = parseCouple(couple);
-  const phones = parsePhones(adminPhones);
+  const phones = parsePhones(couplePhones);
   const title = names.join(' & ');
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'wedding';
   // Random id underneath; the link uses a readable code from the names ("riya-dev"), numbered if taken.
@@ -274,22 +250,14 @@ export const createCelebration = onCall(async (req) => {
   const sentEnd = endsAt ? new Date(endsAt).getTime() : NaN;
   if (endsAt && !(sentEnd > start.getTime() && sentEnd - start.getTime() <= MAX_DAYS * 86400000)) throw new HttpsError('invalid-argument', 'dates');
   const endsMs = endsAt ? sentEnd : start.getTime() + 5 * 3600000;
-  const me = (await db.doc(`users/${uid}`).get()).data() ?? {};
-  const admins = new Map<string, { name: string; phone: string }>([[uid, { name: me.name ?? '', phone: me.phone ?? '' }]]);
-  for (const phone of phones) {
-    const a = await uidForPhone(phone);
-    if (!admins.has(a.uid)) admins.set(a.uid, { name: a.name, phone });
-  }
   const b = db.batch();
   b.set(cref, {
     kind: 'wedding', title: { en: title }, city: { en: String(city || '').trim() }, venue: { en: String(city || '').trim() },
     startsAt: Timestamp.fromDate(start), endsAt: Timestamp.fromMillis(endsMs),
     coverAccent: '#7A1E2C', ownerId: uid, representativeId: uid, joinCode, published: false, private: !!priv,
-    stats: { guests: admins.size, photos: 0, uploaders: 0, reported: 0 }, createdAt: FieldValue.serverTimestamp(),
+    stats: { guests: 0, photos: 0, uploaders: 0, reported: 0 }, createdAt: FieldValue.serverTimestamp(),
   });
-  for (const [id, a] of admins) {
-    b.set(cref.collection('members').doc(id), { uid: id, name: a.name, phone: a.phone, relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
-  }
+  b.set(contactRef(cref), { couplePhones: phones });
   // Only the functions named. One with a time keeps it; the rest sit on the first day with the time left to set.
   // None named = one "Wedding day" function. No invented dates or times.
   const picked = parseFunctions(functions);
@@ -305,19 +273,19 @@ export const createCelebration = onCall(async (req) => {
     });
   }
   await b.commit();
-  console.log('createCelebration', { representative: uid, weddingId: cref.id, admins: admins.size });
+  console.log('createCelebration', { representative: uid, weddingId: cref.id });
   return { id: cref.id };
 });
 
 /**
  * A Representative edits a Wedding they set up (admin/, request from shared/wedding.mjs weddingRequest).
  * Functions are matched by name: ticked ones are added or updated, unticked ones removed only if they have no photos.
- * Gate passes, photos and Guests are kept. Listed admin phones become admins; admins with a phone left off the list become Guests (never the Representative).
+ * Gate passes, photos and Guests are kept.
  */
 export const updateWedding = onCall(async (req) => {
   const uid = requireRepresentative(req);
-  const { weddingId, couple, city, startsAt, endsAt, functions, adminPhones } = req.data as {
-    weddingId: string; couple: string[]; city: string; startsAt: string; endsAt: string; functions?: FunctionInput[]; adminPhones?: string[];
+  const { weddingId, couple, city, startsAt, endsAt, functions, couplePhones } = req.data as {
+    weddingId: string; couple: string[]; city: string; startsAt: string; endsAt: string; functions?: FunctionInput[]; couplePhones?: string[];
   };
   const cref = db.doc(`celebrations/${String(weddingId)}`);
   const w = await cref.get();
@@ -325,7 +293,7 @@ export const updateWedding = onCall(async (req) => {
   const names = parseCouple(couple);
   const place = String(city ?? '').trim();
   if (!place) throw new HttpsError('invalid-argument', 'city');
-  const phones = parsePhones(adminPhones);
+  const phones = parsePhones(couplePhones);
   const start = new Date(startsAt).getTime(), end = new Date(endsAt).getTime();
   if (!(end > start && end - start <= MAX_DAYS * 86400000)) throw new HttpsError('invalid-argument', 'dates');
   const picked = parseFunctions(functions);
@@ -340,25 +308,11 @@ export const updateWedding = onCall(async (req) => {
     const photos = (await cref.collection('photos').where('subEventId', '==', d.id).limit(1).get()).size;
     if (photos || d.get('photoCount') > 0) throw new HttpsError('failed-precondition', `has_photos:${d.get('name')}`);
   }
-  const members = (await cref.collection('members').get()).docs;
-  const newAdmins: { uid: string; phone: string; name: string; isNew: boolean }[] = [];
-  const kept = new Set<string>();
-  for (const phone of phones) {
-    const a = await uidForPhone(phone);
-    kept.add(a.uid);
-    const m = members.find((x) => x.id === a.uid);
-    if (m?.get('role') !== 'admin' && !newAdmins.some((x) => x.uid === a.uid)) newAdmins.push({ ...a, phone, isNew: !m });
-  }
-
-  // Only admins the form showed (those with a phone) can be left off; the rest are never touched.
-  const dropped = members.filter((m) => m.get('role') === 'admin' && m.id !== uid && m.get('phone') && !kept.has(m.id));
-
   const b = db.batch();
-  for (const m of dropped) b.update(m.ref, { role: 'guest' });
+  b.set(contactRef(cref), { couplePhones: phones });
   b.update(cref, {
     title: { en: names.join(' & ') }, city: { en: place }, venue: { en: place },
     startsAt: Timestamp.fromMillis(start), endsAt: Timestamp.fromMillis(end),
-    'stats.guests': FieldValue.increment(newAdmins.filter((a) => a.isNew).length),
     updatedAt: FieldValue.serverTimestamp(), // always a change, so onCelebrationWritten recounts functions
   });
   for (const d of gone) b.delete(d.ref);
@@ -370,17 +324,12 @@ export const updateWedding = onCall(async (req) => {
     if (have) b.update(have.ref, fields);
     else b.set(cref.collection('subEvents').doc(), { name: s.name, accent: s.accent, ...fields, private: s.name === 'Pheras' && priv, photoCount: 0, guestCount: 0 });
   }
-  for (const a of newAdmins) {
-    const ref = cref.collection('members').doc(a.uid);
-    if (a.isNew) b.set(ref, { uid: a.uid, name: a.name, phone: a.phone, relation: '', role: 'admin', uploads: 0, events: 'all', joinedAt: FieldValue.serverTimestamp() });
-    else b.update(ref, { role: 'admin', events: 'all' });
-  }
   await b.commit();
   console.log('updateWedding', { representative: uid, weddingId: cref.id, removed: gone.length });
   return { ok: true };
 });
 
-/** Anyone signed in with the invite link joins as a guest; an existing role is never downgraded. */
+/** Anyone signed in with the invite link joins as a guest; someone already in it keeps their role (guest or family). */
 export const joinCelebration = onCall(async (req) => {
   const uid = signedIn(req);
   const { celebrationId, invite } = req.data as { celebrationId: string; invite?: string };
@@ -423,9 +372,8 @@ export const onCelebrationWritten = onDocumentWritten('celebrations/{cid}', asyn
 });
 
 export const publishStory = onCall(async (req) => {
-  const uid = signedIn(req);
   const { celebrationId } = req.data as { celebrationId: string };
-  await requireRole(celebrationId, uid, ADMINS);
+  await requireWeddingRepresentative(req, celebrationId);
   const cref = db.doc(`celebrations/${celebrationId}`);
   await cref.update({ published: true, publishedAt: FieldValue.serverTimestamp() });
   const c = (await cref.get()).data()!;
@@ -437,9 +385,8 @@ export const publishStory = onCall(async (req) => {
 });
 
 export const remindInvites = onCall({ secrets: MSG_SECRETS }, async (req) => {
-  const uid = signedIn(req);
   const { celebrationId, inviteIds } = req.data as { celebrationId: string; inviteIds: string[] };
-  await requireRole(celebrationId, uid, ADMINS);
+  await requireWeddingRepresentative(req, celebrationId);
   const refs = (inviteIds ?? []).slice(0, 500).map((id) => db.doc(`celebrations/${celebrationId}/invites/${id}`));
   const snaps = refs.length ? await db.getAll(...refs) : [];
   let sent = 0;
@@ -490,7 +437,7 @@ export const onPhotoUpdated = onDocumentUpdated('celebrations/{cid}/photos/{pid}
 export const reportPhoto = onCall(async (req) => {
   const uid = signedIn(req);
   const { celebrationId, photoId } = req.data as { celebrationId: string; photoId: string };
-  await requireRole(celebrationId, uid, ['guest', 'family', ...ADMINS]);
+  if (!(await db.doc(`celebrations/${celebrationId}/members/${uid}`).get()).exists) throw new HttpsError('permission-denied', 'not_allowed');
   const pref = db.doc(`celebrations/${celebrationId}/photos/${photoId}`);
   const first = await db.runTransaction(async (tx) => {
     const p = await tx.get(pref);
@@ -515,12 +462,9 @@ async function purge(cid: string, docs: FirebaseFirestore.QueryDocumentSnapshot[
 }
 
 export const purgePhotos = onCall(async (req) => {
-  const uid = signedIn(req);
   const { celebrationId, photoIds } = req.data as { celebrationId: string; photoIds: string[] };
-  const rep = await isWeddingRepresentative(req, celebrationId);
-  if (!rep) await requireRole(celebrationId, uid, ADMINS);
-  // Confirmed in the last 5 minutes: a Representative by typing their password again, anyone else with a WhatsApp code.
-  if (!(rep && freshPassword(req))) await requireFreshVerify(uid);
+  await requireWeddingRepresentative(req, celebrationId);
+  requireFreshPassword(req);
   const refs = (photoIds ?? []).slice(0, 200).map((id) => db.doc(`celebrations/${celebrationId}/photos/${id}`));
   const snaps = refs.length ? await db.getAll(...refs) : [];
   await purge(celebrationId, snaps.filter((s) => s.get('state') !== 'visible'));
@@ -552,8 +496,8 @@ export const onUserPrefsWritten = onDocumentWritten('users/{uid}', async (e) => 
   }
 });
 import { takeLoginSlot } from './waLogin';
-import { freshPassword, requireFreshVerify } from './reverify';
-export { startReverify, checkReverify, deleteCelebration } from './reverify';
+import { requireFreshPassword, requireRepresentative, requireWeddingRepresentative } from './representative';
+export { deleteCelebration } from './representative';
 export { startWaLogin, checkWaLogin, devVerifyWaLogin, waWebhook } from './waLogin';
 export { makeThumbs, onPhotoCreatedThumbs, deleteThumbs } from './thumbs';
 export { translateCelebration, translateSubEvent } from './translate';

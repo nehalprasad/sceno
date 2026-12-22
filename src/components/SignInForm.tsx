@@ -11,7 +11,7 @@ import { isLimit, limitText } from '@/lib/authErrors';
 import { colors, fonts, fontsFor, radius } from '@/theme';
 
 /**
- * Maroon hero + name/phone form. Used by Join (invited guests) and Sign in (hosts, returning people).
+ * Maroon hero + name/phone form. Used by Join (invited guests) and Sign in (returning people).
  * `after` says what happens once the code is verified.
  */
 export function SignInForm({ hero, pitch, after }: { hero: ReactNode; pitch: string; after: AfterSignIn }) {

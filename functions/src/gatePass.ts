@@ -12,26 +12,21 @@ import { FieldValue, getFirestore, type Transaction } from 'firebase-admin/fires
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { randomInt } from 'node:crypto';
 import { defineSecret } from 'firebase-functions/params';
+import { requireWeddingRepresentative } from './representative';
 
 // No 0/O or 1/I/L, so a code read aloud or off a card is typed right.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
 const MAX_PER_CALL = 500;
-// Admins stand for Representatives until decision 06 settles roles.
-const ISSUERS = ['admin', 'coadmin'];
-
 const db = () => getFirestore();
 const newCode = () => Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 export const normalisePassCode = (s: unknown) => (typeof s === 'string' ? s.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '');
 
-/** The caller must be an admin of the Wedding; returns its id and the caller's uid. */
+/** The caller must be the Wedding's Representative; returns its id and the caller's uid. */
 async function issuer(req: CallableRequest) {
-  if (!req.auth) throw new HttpsError('unauthenticated', 'sign_in');
   const { weddingId } = (req.data ?? {}) as { weddingId?: unknown };
-  if (typeof weddingId !== 'string' || !weddingId) throw new HttpsError('invalid-argument', 'no_event');
-  const m = await db().doc(`celebrations/${weddingId}/members/${req.auth.uid}`).get();
-  if (!m.exists || !ISSUERS.includes(m.get('role'))) throw new HttpsError('permission-denied', 'not_allowed');
-  return { weddingId, uid: req.auth.uid };
+  const uid = await requireWeddingRepresentative(req, weddingId);
+  return { weddingId: weddingId as string, uid };
 }
 
 /** Writes a new personal pass under a fresh code; create() fails on a clash, so an existing pass is never overwritten. */
@@ -81,7 +76,7 @@ export const changeCardCode = onCall(async (req) => {
 
 /**
  * The Wedding's card code with how many joined with it, and its personal codes (newest first),
- * each Unused or Used, with the Guest's name once they have a Bio. For its admins (the website).
+ * each Unused or Used, with the Guest's name once they have a Bio. For its Representative (the website).
  */
 export const listGatePasses = onCall(async (req) => {
   const { weddingId } = await issuer(req);
@@ -202,7 +197,7 @@ export const requestPassCode = onCall(async (req) => {
   return { ok: true };
 });
 
-/** The Wedding's code requests, open first then newest. For its admins (the website). */
+/** The Wedding's code requests, open first then newest. For its Representative (the website). */
 export const listCodeRequests = onCall(async (req) => {
   const { weddingId } = await issuer(req);
   const snap = await db().collection('codeRequests').where('weddingId', '==', weddingId).get();

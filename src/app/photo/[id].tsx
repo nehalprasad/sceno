@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { FlatList, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
@@ -33,11 +33,10 @@ export default function PhotoViewer() {
   const [toast, show] = useToast();
   // A reload on web lands here with nothing loaded yet: open the Wedding first, so its Function and photos can be found.
   const { data: first } = useAsync(async () => { await events.get(celebrationId); return photoService.get(id!); }, [id, celebrationId]);
-  const { data: all, reload } = useAsync(() => (first ? photoService.forSubEvent(first.subEventId) : Promise.resolve([] as Photo[])), [first?.subEventId]);
+  const { data: all } = useAsync(() => (first ? photoService.forSubEvent(first.subEventId) : Promise.resolve([] as Photo[])), [first?.subEventId]);
   // Opened from a time mark, swiping stays within that mark's photos ("1 of 5"), not the whole Function's.
   const list = useMemo(() => (slot && all ? photosAt(all, Number(slot)) : all), [all, slot]);
   const { data: sub } = useAsync(() => (first ? events.subEvent(first.subEventId) : Promise.resolve(undefined)), [first?.subEventId]);
-  const { data: c } = useAsync(() => events.get(celebrationId), [celebrationId]);
   const start = useMemo(() => Math.max(0, (list ?? []).findIndex((p) => p.id === id)), [list, id]);
   const [index, setIndex] = useState<number | null>(null);
   // While a photo is zoomed, a drag moves around it instead of paging to the next one.
@@ -81,8 +80,7 @@ export default function PhotoViewer() {
   if (!first || !list?.length || !sub) return <View style={{ flex: 1, backgroundColor: DARK }} />;
   const i = Math.min(index ?? start, list.length - 1);
   const p = list[i];
-  const isAdmin = c?.myRole === 'admin' || c?.myRole === 'coadmin';
-  const stageH = height - insets.top - insets.bottom - (isAdmin ? 330 : 270);
+  const stageH = height - insets.top - insets.bottom - 270;
 
   async function download() {
     if (Platform.OS === 'web') {
@@ -97,16 +95,10 @@ export default function PhotoViewer() {
     const message = `${sub ? pn(sub.name) : ''} · ${p.uploadedBy.name}`;
     // Most desktop browsers have no share sheet: copy the photo's link instead of failing silently.
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.share) {
-      await Clipboard.setStringAsync(p.uri); show(t('invite.copied')); return;
+      await Clipboard.setStringAsync(p.uri); show(t('photo.linkCopied')); return;
     }
     await Share.share({ url: p.uri, message }).catch(() => {});
   }
-  async function act(state: 'hidden' | 'deleted') {
-    await moderation.remove(celebrationId, [p.id], state);
-    show(t(state === 'hidden' ? 'photo.hidden' : 'photo.deleted'));
-    if (list!.length <= 1) router.back(); else reload();
-  }
-
   return (
     <View style={{ flex: 1, backgroundColor: DARK, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }}>
       <StatusBar style="light" />
@@ -156,16 +148,6 @@ export default function PhotoViewer() {
         ) : null}
         <DarkBtn label={t('photo.report')} style={{ flex: 1 }} onPress={async () => { await moderation.report(celebrationId, p.id); show(t('photo.reported')); }} />
       </View>
-      {isAdmin ? (
-        <View style={styles.admin}>
-          <Txt font="bodySemi" size={12} color="rgba(251,246,238,0.6)" style={{ flex: 1, letterSpacing: 0.7, textTransform: 'uppercase' }}>{t('photo.admin')}</Txt>
-          <DarkBtn label={t('photo.hide')} h={40} size={13} style={{ paddingHorizontal: 16 }} onPress={() => act('hidden')} />
-          <DarkBtn label={t('photo.delete')} h={40} size={13} fill={colors.maroon} style={{ paddingHorizontal: 16 }}
-            onPress={() => Alert.alert(t('moderate.confirmTitle', { count: 1 }), t('moderate.confirmBody', { name: sub.name }), [
-              { text: t('common.cancel'), style: 'cancel' }, { text: t('photo.delete'), style: 'destructive', onPress: () => act('deleted') },
-            ])} />
-        </View>
-      ) : null}
       <Toast text={toast} />
       {bioSheet}
     </View>
@@ -192,5 +174,4 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16 },
   info: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, gap: 4, marginTop: 'auto' },
   actions: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 20 },
-  admin: { flexDirection: 'row', gap: 8, alignItems: 'center', marginHorizontal: 20, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(251,246,238,0.15)' },
 });

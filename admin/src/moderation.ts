@@ -54,3 +54,5 @@ export async function deleteForever(weddingId: string, ids: string[], password: 
 }
 export const setHoldUploads = (weddingId: string, on: boolean) => updateDoc(doc(db, 'celebrations', weddingId), { holdUploads: on });
 export const removeGuest = (weddingId: string, uid: string) => deleteDoc(doc(db, 'celebrations', weddingId, 'members', uid));
+/** Family also see Functions kept for family only, and their photos. */
+export const setFamily = (weddingId: string, uid: string, on: boolean) => updateDoc(doc(db, 'celebrations', weddingId, 'members', uid), { role: on ? 'family' : 'guest' });

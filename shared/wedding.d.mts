@@ -5,7 +5,7 @@ export declare class WeddingFormError extends Error { field: string; fn?: string
 export interface WeddingFunctionInput { name: string; at?: string; venue?: string; mapLink?: string }
 export interface WeddingForm {
   couple: string[]; city: string; from: string; to?: string; private?: boolean;
-  functions: (string | WeddingFunctionInput)[]; admins: string[];
+  functions: (string | WeddingFunctionInput)[]; couplePhones: string[];
 }
 export declare function normalisePhone(s: string): string;
 export declare function weddingRequest(form: WeddingForm): Record<string, unknown>;

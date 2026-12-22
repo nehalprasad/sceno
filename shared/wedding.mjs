@@ -34,7 +34,8 @@ export function normalisePhone(s) {
 
 /**
  * @param {{ couple: string[], city: string, from: string, to?: string, private?: boolean,
- *   functions: (string | { name: string, at?: string, venue?: string, mapLink?: string })[], admins: string[] }} form
+ *   functions: (string | { name: string, at?: string, venue?: string, mapLink?: string })[], couplePhones: string[] }} form
+ * couplePhones: only so Sceno can contact the Couple; they join with a Pass code like every Guest.
  */
 export function weddingRequest(form) {
   const couple = (form.couple ?? []).map((n) => String(n ?? '').trim());
@@ -58,10 +59,10 @@ export function weddingRequest(form) {
     const out = when ? { name, startsAt: when.toISOString(), venue: String(venue ?? '').trim() } : { name, venue: String(venue ?? '').trim() };
     return pin ? { ...out, mapLink: pin } : out;
   });
-  const adminPhones = (form.admins ?? []).map(normalisePhone).filter(Boolean);
-  if (adminPhones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new WeddingFormError('admins');
+  const couplePhones = (form.couplePhones ?? []).map(normalisePhone).filter(Boolean);
+  if (couplePhones.some((p) => !/^\+\d{8,15}$/.test(p))) throw new WeddingFormError('couplePhones');
   return {
-    couple, city, private: !!form.private, functions, adminPhones,
+    couple, city, private: !!form.private, functions, couplePhones,
     startsAt: start.toISOString(),
     endsAt: end.toISOString(),
   };

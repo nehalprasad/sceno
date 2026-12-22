@@ -11,7 +11,7 @@ import { homeOrder } from '@/lib/homeOrder';
 import { initials, useCanSavePhotos, useSession } from '@/lib/session';
 import { DownloadSheet } from '@/components/DownloadSheet';
 import { useBioGate } from '@/components/BioSheet';
-import { events, now, photoService, SubEvent, inbox, isAdminRole } from '@/services';
+import { events, now, photoService, SubEvent, inbox } from '@/services';
 import { hasUnseenPatrika, loadPublished } from '@/patrika/published';
 import { colors, radius } from '@/theme';
 import { useAppSize } from '@/lib/appSize';
@@ -119,13 +119,6 @@ export default function Home() {
             <Txt font="bodyMedium" size={12} color={colors.muted} style={[styles.caps, { flexShrink: 1 }]} numberOfLines={1}>
               {c ? dateRange(t, new Date(c.startsAt), new Date(c.endsAt)) : ' '}
             </Txt>
-            {c && isAdminRole(c.myRole) ? (
-              <Pressable onPress={() => router.push('/admin')} accessibilityRole="link" accessibilityLabel={t('dash.youreAdmin')} hitSlop={8}
-                style={({ pressed }) => [styles.adminPill, pressed && { opacity: 0.8 }]}>
-                <Icon name="settings" size={12} color={colors.ivory} />
-                <Txt font="bodySemi" size={11} color={colors.ivory} style={{ lineHeight: 14 }}>{t('myEvents.role.admin')}</Txt>
-              </Pressable>
-            ) : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             {published ? <RoundButton icon="sparkle" label={t('patrika.replay')} onPress={() => router.push({ pathname: '/patrika/play', params: { replay: '1' } })} /> : null}
@@ -174,7 +167,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   caps: { textTransform: 'uppercase', letterSpacing: 0.9 },
   badge: { position: 'absolute', top: 1, right: 1, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  adminPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: colors.maroon },
   avatar: { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.maroon, alignItems: 'center', justifyContent: 'center' },
   section: { paddingHorizontal: 20, gap: 10 },
   plan: { backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, borderRadius: radius.hero, padding: 18, gap: 6 },

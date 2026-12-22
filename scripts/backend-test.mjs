@@ -8,10 +8,12 @@ import { deleteApp } from 'firebase/app';
 import { getAuth, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
 import { setLogLevel, collectionGroup, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, serverTimestamp, updateDoc, where, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { migrateAppAdmins } from './lib/migrateAppAdmins.mjs';
 import { migratePassKinds } from './lib/migratePassKinds.mjs';
 import { adb, admin, as, expectDenied, expectOk, finish, PORTS, projectId, requireFn, until } from './lib/backendKit.mjs';
 
 const CID = 'aarav-meera';
+const REP = (await adb.doc(`celebrations/${CID}`).get()).get('representativeId'); // set by scripts/seed.mjs
 
 async function main() {
   setLogLevel('silent'); // expected denials would otherwise print as errors
@@ -37,8 +39,8 @@ async function main() {
   await expectDenied('cannot read the family-only Pheras sub-event', () => getDoc(doc(priya.db, `celebrations/${CID}/subEvents/pheras`)));
   await expectDenied('cannot query family-only photos', () => getDocs(query(collection(priya.db, `celebrations/${CID}/photos`), where('subEventId', '==', 'pheras'), where('state', '==', 'visible'), where('private', '==', true))));
   await expectDenied('cannot read a family-only photo directly', () => getDoc(doc(priya.db, `celebrations/${CID}/photos/pheras-0`)));
-  await expectDenied('cannot hide a photo (admins only)', () => updateDoc(doc(priya.db, `celebrations/${CID}/photos/haldi-1`), { state: 'hidden' }));
-  await expectDenied('cannot make herself co-admin', () => updateDoc(doc(priya.db, `celebrations/${CID}/members/priya`), { role: 'coadmin' }));
+  await expectDenied('cannot hide a photo (Representative only)', () => updateDoc(doc(priya.db, `celebrations/${CID}/photos/haldi-1`), { state: 'hidden' }));
+  await expectDenied('cannot make herself Family', () => updateDoc(doc(priya.db, `celebrations/${CID}/members/priya`), { role: 'family' }));
   await expectDenied('cannot read the invite list', () => getDocs(collection(priya.db, `celebrations/${CID}/invites`)));
   await expectDenied('cannot upload a photo as someone else', () => setDoc(doc(collection(priya.db, `celebrations/${CID}/photos`)), {
     subEventId: 'haldi', url: 'x', uploaderId: 'rohan', state: 'visible', private: false, takenAt: Timestamp.now() }));
@@ -53,6 +55,35 @@ async function main() {
     const s = await getDocs(query(collection(sunita.db, `celebrations/${CID}/photos`), where('subEventId', '==', 'pheras'), where('state', '==', 'visible'), where('private', '==', true)));
     if (s.size !== 1) throw new Error(`got ${s.size}`);
   });
+
+  console.log('\nNo one in the app can run the Wedding (Family, and an admin left over from before ticket v2/11)');
+  await adb.doc(`celebrations/${CID}/members/old-admin`).set({ uid: 'old-admin', name: 'Old Admin', phone: '+919800000001', role: 'admin', uploads: 0, events: 'all', bio: null });
+  const oldAdmin = await as('old-admin');
+  for (const [who, x] of [['Family', sunita], ['a leftover admin', oldAdmin]]) {
+    const at = (path) => doc(x.db, `celebrations/${CID}/${path}`);
+    await expectDenied(`${who} cannot hide a photo`, () => updateDoc(at('photos/haldi-1'), { state: 'hidden', stateAt: serverTimestamp() }));
+    await expectDenied(`${who} cannot edit the Wedding or hold uploads`, () => updateDoc(doc(x.db, `celebrations/${CID}`), { holdUploads: true }));
+    await expectDenied(`${who} cannot edit a Function`, () => updateDoc(at('subEvents/haldi'), { name: 'x' }));
+    await expectDenied(`${who} cannot change someone's role`, () => updateDoc(at('members/priya'), { role: 'family' }));
+    await expectDenied(`${who} cannot remove a Guest`, () => deleteDoc(at('members/priya')));
+    await expectDenied(`${who} cannot make an invite link`, () => setDoc(at('inviteLinks/x1'), { events: ['haldi'] }));
+    for (const [name, data] of [['publishStory', {}], ['purgePhotos', { photoIds: ['haldi-1'] }], ['remindInvites', { inviteIds: [] }], ['deleteCelebration', {}], ['issueGatePasses', { weddingId: CID, count: 1 }]])
+      await expectDenied(`${who} cannot call ${name}`, () => x.call(name, { celebrationId: CID, ...data }));
+  }
+  await expectDenied('a leftover admin cannot see the family-only Function', () => getDoc(doc(oldAdmin.db, `celebrations/${CID}/subEvents/pheras`)));
+  await expectOk("the migration makes them Family, keeps their number for contact, takes the Representative's membership away, and is safe to re-run", async () => {
+    const M = 'legacy-admins', m = adb.doc(`celebrations/${M}`);
+    await m.set({ kind: 'wedding', title: { en: 'Old' }, representativeId: 'old-rep', stats: { guests: 3 } });
+    await adb.doc('celebrations/legacy-no-rep').set({ kind: 'wedding', title: { en: 'Older' }, stats: { guests: 0 } });
+    for (const [uid, role, phone] of [['old-rep', 'admin', ''], ['bride', 'coadmin', '+919800000002'], ['pal', 'guest', '+919800000003']]) await m.collection('members').doc(uid).set({ uid, role, phone, uploads: 0 });
+    const first = await migrateAppAdmins(adb), second = await migrateAppAdmins(adb);
+    const roles = (await m.collection('members').get()).docs.map((d) => `${d.id}:${d.get('role')}`).join();
+    const phones = (await m.collection('private').doc('contact').get()).get('couplePhones').join();
+    if (roles !== 'bride:family,pal:guest' || phones !== '+919800000002' || first.changed < 3 || second.changed !== 0 || !first.noRepresentative.includes('legacy-no-rep')) throw new Error(JSON.stringify({ roles, phones, first, second }));
+    if ((await adb.doc(`celebrations/${CID}/members/old-admin`).get()).get('role') !== 'family') throw new Error('old-admin');
+    await until('the Guest count', async () => (await m.get()).get('stats.guests') === 2);
+  });
+  await deleteApp(oldAdmin.app);
 
   console.log('\nOutsider (signed in, not invited)');
   await admin.auth.getAuth().createUser({ uid: 'stranger', phoneNumber: '+919899999999' }).catch(() => {});
@@ -88,51 +119,49 @@ async function main() {
     await until(`photoCount ${before} -> ${before + 1}`, async () => (await count()) === before + 1);
   });
   await expectDenied('cannot upload into someone else\'s Storage folder', () => uploadBytes(ref(rohan.st, `celebrations/${CID}/priya/x.jpg`), new Uint8Array([1]), { contentType: 'image/jpeg' }));
-  await expectOk('reports a photo; admin "waiting" count rises', async () => {
+  await expectOk('reports a photo; the Wedding\'s reported count rises', async () => {
     await rohan.call('reportPhoto', { celebrationId: CID, photoId: 'haldi-3' });
     const r = (await adb.doc(`celebrations/${CID}`).get()).get('stats.reported');
     if (r !== 1) throw new Error(`reported ${r}`);
   });
 
   console.log('\nWedding creation (Representatives only)');
-  await expectDenied('a signed-in non-Representative cannot create a Wedding', () => priya.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] }));
-  await expectDenied('an admin of another Wedding is not a Representative', async () => (await as('meera')).call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] }));
+  await expectDenied('a signed-in non-Representative cannot create a Wedding', () => priya.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], couplePhones: [] }));
+  await expectDenied('someone in another Wedding is not a Representative', async () => (await as('meera')).call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], couplePhones: [] }));
 
-  console.log('\nAdmin (Nehal, a Representative)');
-  const nehal = await as('nehal', { representative: true });
+  console.log('\nRepresentative');
+  const rep = await as(REP, { representative: true });
   let newId;
   await expectOk('a Representative creates a Wedding with only the ticked functions, on the chosen day, time not set, unique ids', async () => {
     const day = new Date(2026, 11, 3, 16).toISOString();
-    const r = await nehal.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', private: true, startsAt: day, functions: ['Haldi', 'Pheras'], adminPhones: [] });
+    const r = await rep.call('createCelebration', { couple: ['Riya', 'Dev'], city: 'Goa', private: true, startsAt: day, functions: ['Haldi', 'Pheras'], couplePhones: [] });
     newId = r.data.id;
     const subs = await adb.collection(`celebrations/${newId}/subEvents`).get();
-    const me = await adb.doc(`celebrations/${newId}/members/nehal`).get();
+    const members = await adb.collection(`celebrations/${newId}/members`).get();
     const w = await adb.doc(`celebrations/${newId}`).get();
-    if (w.get('title.en') !== 'Riya & Dev' || w.get('representativeId') !== 'nehal') throw new Error(JSON.stringify(w.data()));
-    if (subs.size !== 2 || me.get('role') !== 'admin') throw new Error(`subs ${subs.size}, role ${me.get('role')}`);
+    if (w.get('title.en') !== 'Riya & Dev' || w.get('representativeId') !== REP) throw new Error(JSON.stringify(w.data()));
+    if (subs.size !== 2 || members.size || w.get('stats.guests') !== 0) throw new Error(`subs ${subs.size}, members ${members.size}`);
     if (subs.docs.some((d) => !d.get('timeTbd') || d.get('startsAt').toDate().toISOString() !== day)) throw new Error('dates or timeTbd wrong');
     if (!subs.docs.find((d) => d.get('name') === 'Pheras')?.get('private')) throw new Error('Pheras not private');
     if (subs.docs.some((d) => ['haldi', 'pheras'].includes(d.id))) throw new Error('part ids must be unique, not names');
   });
   await expectOk('a wedding with nothing ticked gets one "Wedding day" part', async () => {
-    const r = await nehal.call('createCelebration', { couple: ['Solo', 'Test'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], adminPhones: [] });
+    const r = await rep.call('createCelebration', { couple: ['Solo', 'Test'], city: 'Goa', startsAt: new Date(2026, 11, 3).toISOString(), functions: [], couplePhones: [] });
     const subs = await adb.collection(`celebrations/${r.data.id}/subEvents`).get();
     if (subs.size !== 1 || subs.docs[0].get('name') !== 'Wedding day') throw new Error(subs.docs.map((d) => d.get('name')).join(','));
   });
-  await expectOk('the admins\' phone numbers become admins of the new Wedding (existing and new people)', async () => {
+  await expectOk("the Couple's phone numbers are kept for contact only: no account, no membership, not on the Wedding doc", async () => {
     const fresh = '+919811100001';
     await admin.auth.getAuth().getUserByPhoneNumber(fresh).then((u) => admin.auth.getAuth().deleteUser(u.uid), () => {});
-    const r = await nehal.call('createCelebration', { couple: ['Asha', 'Kabir'], city: 'Jaipur', startsAt: new Date(2026, 11, 5).toISOString(), functions: ['Sangeet'], adminPhones: ['+919833333333', fresh] });
-    const ms = await adb.collection(`celebrations/${r.data.id}/members`).where('role', '==', 'admin').get();
-    const phones = ms.docs.map((d) => d.get('phone')).sort();
-    if (!phones.includes('+919833333333') || !phones.includes(fresh)) throw new Error(phones.join(','));
-    const u = await admin.auth.getAuth().getUserByPhoneNumber(fresh);
-    if (!ms.docs.some((d) => d.id === u.uid)) throw new Error('new admin not keyed by their uid');
-    if ((await adb.doc(`celebrations/${r.data.id}`).get()).get('stats.guests') !== ms.size) throw new Error('guest count');
+    const r = await rep.call('createCelebration', { couple: ['Asha', 'Kabir'], city: 'Jaipur', startsAt: new Date(2026, 11, 5).toISOString(), functions: ['Sangeet'], couplePhones: ['+919833333333', fresh] });
+    const w = adb.doc(`celebrations/${r.data.id}`);
+    if ((await w.collection('private').doc('contact').get()).get('couplePhones').join() !== `+919833333333,${fresh}`) throw new Error('not kept');
+    if (await admin.auth.getAuth().getUserByPhoneNumber(fresh).catch(() => null)) throw new Error('made an account');
+    if ((await w.collection('members').get()).size || JSON.stringify((await w.get()).data()).includes(fresh)) throw new Error('membership, or phone on the Wedding');
   });
   await expectOk('functions can carry a time and venue; a multi-day Wedding keeps its last day', async () => {
-    const r = await nehal.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-05T18:29:00.000Z',
-      functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lake lawn' }, { name: 'Reception', venue: '' }], adminPhones: [] });
+    const r = await rep.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-05T18:29:00.000Z',
+      functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lake lawn' }, { name: 'Reception', venue: '' }], couplePhones: [] });
     const w = await adb.doc(`celebrations/${r.data.id}`).get();
     if (w.get('endsAt').toDate().toISOString() !== '2026-12-05T18:29:00.000Z') throw new Error(`endsAt ${w.get('endsAt').toDate().toISOString()}`);
     const subs = (await adb.collection(`celebrations/${r.data.id}/subEvents`).get()).docs;
@@ -140,53 +169,53 @@ async function main() {
     if (h.get('timeTbd') || h.get('startsAt').toDate().toISOString() !== '2026-12-03T05:00:00.000Z' || h.get('place.en') !== 'Lake lawn') throw new Error(JSON.stringify(h.data()));
     if (!rc.get('timeTbd') || rc.get('place.en') !== 'Udaipur') throw new Error(JSON.stringify(rc.data()));
   });
-  await expectOk('a bad admin phone number is refused', async () => {
-    const e = await nehal.call('createCelebration', { couple: ['A', 'B'], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: ['98765'] }).then(() => null, (x) => x);
+  await expectOk('a bad phone number is refused', async () => {
+    const e = await rep.call('createCelebration', { couple: ['A', 'B'], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], couplePhones: ['98765'] }).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('phone')) throw new Error(String(e?.message ?? 'allowed'));
   });
   await expectOk('both names of the Couple are required', async () => {
-    const e = await nehal.call('createCelebration', { couple: ['Riya', ' '], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], adminPhones: [] }).then(() => null, (x) => x);
+    const e = await rep.call('createCelebration', { couple: ['Riya', ' '], city: 'Goa', startsAt: new Date(2026, 11, 5).toISOString(), functions: [], couplePhones: [] }).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('couple')) throw new Error(String(e?.message ?? 'allowed'));
   });
   console.log('\nEditing a Wedding (updateWedding)');
-  const edit = await nehal.call('createCelebration', { couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
-    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, 'Mehendi', 'Pheras'], adminPhones: [] });
+  const edit = await rep.call('createCelebration', { couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
+    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, 'Mehendi', 'Pheras'], couplePhones: [] });
   const EID = edit.data.id;
   await new Promise((r) => setTimeout(r, 2000)); // let the new functions' translate triggers finish first
   const subsOf = async () => Object.fromEntries((await adb.collection(`celebrations/${EID}/subEvents`).get()).docs.map((d) => [d.get('name'), d]));
   const orig = await subsOf();
-  await nehal.call('issueGatePasses', { weddingId: EID, count: 2 });
+  await rep.call('issueGatePasses', { weddingId: EID, count: 2 });
   const passCount = (await adb.collection('gatePasses').where('weddingId', '==', EID).get()).size;
-  await adb.doc(`celebrations/${EID}/photos/p1`).set({ subEventId: orig.Pheras.id, url: 'x', state: 'visible', private: false, uploaderId: 'nehal', takenAt: admin.fs.Timestamp.now() });
+  await adb.doc(`celebrations/${EID}/photos/p1`).set({ subEventId: orig.Pheras.id, url: 'x', state: 'visible', private: false, uploaderId: 'x', takenAt: admin.fs.Timestamp.now() });
   const req = (over = {}) => ({ weddingId: EID, couple: ['Isha', 'Om'], city: 'Pune', startsAt: '2026-12-02T18:30:00.000Z', endsAt: '2026-12-04T18:29:00.000Z',
-    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }], adminPhones: [], ...over });
+    functions: [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Lawn' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }], couplePhones: [], ...over });
   await expectOk('changes the dates, names and city', async () => {
-    await nehal.call('updateWedding', req({ couple: ['Isha', 'Omkar'], city: 'Goa', endsAt: '2026-12-05T18:29:00.000Z' }));
+    await rep.call('updateWedding', req({ couple: ['Isha', 'Omkar'], city: 'Goa', endsAt: '2026-12-05T18:29:00.000Z' }));
     const w = await adb.doc(`celebrations/${EID}`).get();
     if (w.get('title.en') !== 'Isha & Omkar' || w.get('city.en') !== 'Goa' || w.get('endsAt').toDate().toISOString() !== '2026-12-05T18:29:00.000Z') throw new Error(JSON.stringify(w.data()));
   });
   await expectOk("changes a function's time and venue, keeping the same function", async () => {
-    await nehal.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-03T08:30:00.000Z', venue: 'Pool' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }] }));
+    await rep.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-03T08:30:00.000Z', venue: 'Pool' }, { name: 'Mehendi', venue: '' }, { name: 'Pheras', venue: '' }] }));
     const h = (await subsOf()).Haldi;
     if (h.id !== orig.Haldi.id || h.get('timeTbd') || h.get('startsAt').toDate().toISOString() !== '2026-12-03T08:30:00.000Z' || h.get('place.en') !== 'Pool') throw new Error(JSON.stringify(h.data()));
   });
   await expectOk('adds a newly ticked function', async () => {
-    await nehal.call('updateWedding', req({ functions: [...req().functions, { name: 'Sangeet', startsAt: '2026-12-04T14:00:00.000Z', venue: 'Hall' }] }));
+    await rep.call('updateWedding', req({ functions: [...req().functions, { name: 'Sangeet', startsAt: '2026-12-04T14:00:00.000Z', venue: 'Hall' }] }));
     const s = (await subsOf()).Sangeet;
     if (!s || s.get('timeTbd') || s.get('photoCount') !== 0) throw new Error('no Sangeet');
   });
   await expectOk('removes an unticked function with no photos', async () => {
-    await nehal.call('updateWedding', req({ functions: req().functions.filter((f) => f.name !== 'Mehendi') }));
+    await rep.call('updateWedding', req({ functions: req().functions.filter((f) => f.name !== 'Mehendi') }));
     const s = await subsOf();
     if (s.Mehendi || s.Sangeet) throw new Error(Object.keys(s).join());
   });
   await expectOk('refuses to remove a function that has photos, naming it', async () => {
-    const e = await nehal.call('updateWedding', req({ functions: [req().functions[0]] })).then(() => null, (x) => x);
+    const e = await rep.call('updateWedding', req({ functions: [req().functions[0]] })).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('has_photos:Pheras')) throw new Error(String(e?.message ?? 'allowed'));
     if (!(await subsOf()).Pheras) throw new Error('Pheras removed');
   });
   await expectOk('refuses a function outside the Wedding dates, naming it', async () => {
-    const e = await nehal.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-09T05:00:00.000Z', venue: '' }, { name: 'Pheras', venue: '' }] })).then(() => null, (x) => x);
+    const e = await rep.call('updateWedding', req({ functions: [{ name: 'Haldi', startsAt: '2026-12-09T05:00:00.000Z', venue: '' }, { name: 'Pheras', venue: '' }] })).then(() => null, (x) => x);
     if (!String(e?.message).startsWith('outside:Haldi')) throw new Error(String(e?.message ?? 'allowed'));
   });
   await expectOk('keeps photos and Gate passes; the join preview follows the edit', async () => {
@@ -197,64 +226,48 @@ async function main() {
       return pv.get('title.en') === 'Isha & Om' && pv.get('subEventCount') === 2;
     });
   });
-  await expectOk('adds an admin by phone', async () => {
-    await nehal.call('updateWedding', req({ adminPhones: ['+919844444444'] }));
-    const ms = await adb.collection(`celebrations/${EID}/members`).where('role', '==', 'admin').get();
-    if (ms.size !== 2) throw new Error(`admins ${ms.size}`);
-  });
-  await expectOk('an admin left off the list becomes a Guest; the Representative stays admin', async () => {
-    await nehal.call('updateWedding', req());
-    const ms = (await adb.collection(`celebrations/${EID}/members`).get()).docs;
-    const roles = Object.fromEntries(ms.map((m) => [m.get('phone') || m.id, m.get('role')]));
-    if (roles['+919844444444'] !== 'guest' || ms.find((m) => m.id === 'nehal').get('role') !== 'admin') throw new Error(JSON.stringify(roles));
+  await expectOk("changes the Couple's phone numbers; no one becomes a member", async () => {
+    const contact = adb.doc(`celebrations/${EID}/private/contact`);
+    await rep.call('updateWedding', req({ couplePhones: ['+919844444444'] }));
+    if ((await contact.get()).get('couplePhones').join() !== '+919844444444') throw new Error('not saved');
+    await rep.call('updateWedding', req());
+    if ((await contact.get()).get('couplePhones').length) throw new Error('not cleared');
+    if ((await adb.collection(`celebrations/${EID}/members`).get()).size) throw new Error('has members');
   });
   await expectDenied('another Representative cannot edit it', async () => (await as('other-rep', { representative: true })).call('updateWedding', req()));
   await expectDenied('a non-Representative cannot edit it', () => priya.call('updateWedding', req()));
 
-  await expectOk('new event shows up in "My events" (collection-group query, as the app does)', async () => {
-    const s = await getDocs(query(collectionGroup(nehal.db, 'members'), where('uid', '==', 'nehal')));
-    const ids = s.docs.map((d) => d.ref.parent.parent.id);
-    if (!ids.includes(newId) || !ids.includes(CID)) throw new Error(`got ${ids}`);
+  await expectOk('someone\'s Weddings show up in the app (collection-group query, as the app does)', async () => {
+    const s = await getDocs(query(collectionGroup(priya.db, 'members'), where('uid', '==', 'priya')));
+    if (!s.docs.some((d) => d.ref.parent.parent.id === CID)) throw new Error('not listed');
   });
   await expectDenied('cannot list someone else\'s events', () => getDocs(query(collectionGroup(priya.db, 'members'), where('uid', '==', 'nehal'))));
   await expectOk('invite preview appears for the new event', async () => {
     await until('the invite preview', async () => (await adb.doc(`invitePreviews/${newId}`).get()).exists);
   });
-  // All admins are equal (02cf3b9): 'coadmin' is a legacy value, and nobody can change their own role.
-  await expectOk('makes Priya an admin', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'admin' }));
-  await expectDenied('cannot give the legacy coadmin role', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'coadmin' }));
-  await expectDenied('cannot change his own role', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/nehal`), { role: 'guest' }));
-  await expectDenied('cannot remove himself', () => deleteDoc(doc(nehal.db, `celebrations/${CID}/members/nehal`)));
-  await expectOk('makes Priya a Guest again', () => updateDoc(doc(nehal.db, `celebrations/${CID}/members/priya`), { role: 'guest' }));
   await expectOk('deletes then restores a photo; counters follow', async () => {
     const c0 = (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
     const count = async () => (await adb.doc(`celebrations/${CID}/subEvents/haldi`).get()).get('photoCount');
-    await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-4`), { state: 'deleted', stateAt: serverTimestamp() });
+    await updateDoc(doc(rep.db, `celebrations/${CID}/photos/haldi-4`), { state: 'deleted', stateAt: serverTimestamp() });
     await until(`photoCount ${c0} -> ${c0 - 1} after delete`, async () => (await count()) === c0 - 1);
-    await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-4`), { state: 'visible', stateAt: serverTimestamp() });
+    await updateDoc(doc(rep.db, `celebrations/${CID}/photos/haldi-4`), { state: 'visible', stateAt: serverTimestamp() });
     await until(`photoCount back to ${c0} after restore`, async () => (await count()) === c0);
   });
-  await expectOk('permanently deletes a removed photo (purge)', async () => {
-    await updateDoc(doc(nehal.db, `celebrations/${CID}/photos/haldi-5`), { state: 'deleted', stateAt: serverTimestamp() });
-    await adb.doc('reverify/nehal').delete();
-    await adb.doc('loginLimits/+919876543210').delete();
-    const refused = await nehal.call('purgePhotos', { celebrationId: CID, photoIds: ['haldi-5'] }).then(() => 'allowed', (e) => String(e.message).split(' ')[0]);
-    if (refused !== 'reverify') throw new Error(`purge without re-verify: ${refused}`);
-    const rv = (await nehal.call('startReverify', {})).data;
-    await nehal.call('devVerifyWaLogin', { loginId: rv.loginId, secret: rv.secret });
-    if ((await nehal.call('checkReverify', { loginId: rv.loginId, secret: rv.secret })).data.status !== 'verified') throw new Error('re-verify failed');
-    await nehal.call('purgePhotos', { celebrationId: CID, photoIds: ['haldi-5'] });
-    if ((await adb.doc(`celebrations/${CID}/photos/haldi-5`).get()).exists) throw new Error('still there');
+  await expectOk('deleting forever is refused without a password typed in the last 5 minutes', async () => { // allowed with one: backend-test-website.mjs
+    for (const [name, data] of [['purgePhotos', { photoIds: ['haldi-5'] }], ['deleteCelebration', {}]]) {
+      const refused = await rep.call(name, { celebrationId: CID, ...data }).then(() => 'allowed', (e) => String(e.message).split(' ')[0]);
+      if (refused !== 'reverify') throw new Error(`${name}: ${refused}`);
+    }
   });
   await expectOk('publishes the album; every member gets a notification', async () => {
-    const r = await nehal.call('publishStory', { celebrationId: CID });
+    const r = await rep.call('publishStory', { celebrationId: CID });
     const notes = await adb.collection('users/priya/notices').where('kind', '==', 'album').get();
     if (!r.data.notified || !notes.size) throw new Error('no notice');
     if (!(await adb.doc(`celebrations/${CID}`).get()).get('published')) throw new Error('not published');
   });
   await expectOk('reminds people who have not joined', async () => {
     const inv = await adb.collection(`celebrations/${CID}/invites`).where('joined', '==', false).get();
-    const r = await nehal.call('remindInvites', { celebrationId: CID, inviteIds: inv.docs.map((d) => d.id) });
+    const r = await rep.call('remindInvites', { celebrationId: CID, inviteIds: inv.docs.map((d) => d.id) });
     if (r.data.sent !== inv.size) throw new Error(`sent ${r.data.sent}/${inv.size}`);
   });
 
@@ -330,13 +343,13 @@ async function main() {
 
   console.log('\nGate pass (anonymous Guest with a Pass code)');
   {
-    const rep = await as('nehal');
+    const rep = await as(REP, { representative: true });
     let codes = [];
-    await expectOk('an admin issues Pass codes for the Wedding', async () => {
+    await expectOk('the Representative issues Pass codes for the Wedding', async () => {
       codes = (await rep.call('issueGatePasses', { weddingId: CID, count: 2 })).data.codes;
       if (codes.length !== 2 || codes.some((c) => !/^[A-Z0-9]{8}$/.test(c))) throw new Error(JSON.stringify(codes));
     });
-    await expectOk('an admin lists the Wedding\'s Pass codes', async () => {
+    await expectOk('the Representative lists the Wedding\'s Pass codes', async () => {
       const got = (await rep.call('listGatePasses', { weddingId: CID })).data;
       if (!codes.every((c) => got.personal.some((p) => p.code === c)) || typeof got.card?.joined !== 'number') throw new Error(JSON.stringify(got));
     });
@@ -382,7 +395,7 @@ async function main() {
       if (m.get('bio')?.name !== 'Asha Rao' || m.get('name') !== 'Asha Rao') throw new Error(JSON.stringify(m.data()));
     });
     await expectOk('a Guest with a Bio reads someone else\'s original', () => getDownloadURL(original()));
-    await expectOk('an admin without a Bio reads an original', () => getDownloadURL(ref(rep.st, rohanOriginal)));
+    await expectDenied('Family without a Bio cannot read an original either', () => getDownloadURL(ref(sunita.st, rohanOriginal)));
     await expectDenied('a stranger cannot call completeBio for a Wedding', () => stranger.call('completeBio', { weddingId: CID, name: 'X' }));
     await expectDenied('a client cannot write a Gate pass', () => setDoc(doc(anon.db, 'gatePasses/HACKHACK'), { weddingId: CID }));
     for (const x of [rep, anon]) await deleteApp(x.app);
@@ -390,12 +403,12 @@ async function main() {
 
   console.log('\nCard code and personal codes');
   {
-    const rep = await as('nehal', { representative: true });
+    const rep = await as(REP, { representative: true });
     const guest = async () => { const a = await as(); const { user } = await signInAnonymously(getAuth(a.app)); return Object.assign(a, { uid: user.uid }); };
     const g = await Promise.all([1, 2, 3, 4, 5].map(guest));
     const redeem = (x, passCode) => x.call('redeemGatePass', { passCode }).then((r) => r.data.weddingId, (e) => `error:${e.message}`);
     const list = async (weddingId) => (await rep.call('listGatePasses', { weddingId })).data;
-    const W = (await rep.call('createCelebration', { couple: ['Tara', 'Kabir'], city: 'Delhi', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: [], adminPhones: [] })).data.id;
+    const W = (await rep.call('createCelebration', { couple: ['Tara', 'Kabir'], city: 'Delhi', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: [], couplePhones: [] })).data.id;
     let card = '', personal = [];
     await expectOk('a new Wedding gets one card code; Issue more adds personal codes', async () => {
       const a = (await rep.call('issueGatePasses', { weddingId: W, count: 2 })).data;
@@ -438,7 +451,7 @@ async function main() {
       if (l.card.code !== next || l.card.joined !== 1) throw new Error(JSON.stringify(l.card));
     });
     let reqCode = '';
-    await expectOk('a Guest with a used or turned-off code asks for a new one, and it reaches the admins', async () => {
+    await expectOk('a Guest with a used or turned-off code asks for a new one, and it reaches the Representative', async () => {
       await g[3].call('requestPassCode', { passCode: personal[0], phone: '98765 43210' });
       await g[3].call('requestPassCode', { passCode: card, phone: '+919876543210' });
       const rs = (await rep.call('listCodeRequests', { weddingId: W })).data;
@@ -460,7 +473,7 @@ async function main() {
       if (rs.length !== 3) throw new Error(JSON.stringify(rs));
     });
     await expectDenied('a Guest cannot list code requests', () => g[3].call('listCodeRequests', { weddingId: W }));
-    await expectOk('an admin answers a request with a new personal code that lets the Guest in', async () => {
+    await expectOk('the Representative answers a request with a new personal code that lets the Guest in', async () => {
       const id = (await rep.call('listCodeRequests', { weddingId: W })).data[0].id;
       const a = (await rep.call('answerCodeRequest', { weddingId: W, requestId: id })).data;
       const again = (await rep.call('answerCodeRequest', { weddingId: W, requestId: id })).data;
@@ -521,7 +534,7 @@ async function main() {
     console.log('\nPatrika preview and Staff setup (ticket 03)');
     await expectOk('Staff create a Wedding, and a Function keeps its Maps pin', async () => {
       const r = await staff.call('createCelebration', { couple: ['Tara', 'Neel'], city: 'Udaipur', startsAt: new Date(2026, 11, 20).toISOString(),
-        functions: [{ name: 'Haldi', venue: 'Lake lawn', mapLink: 'https://maps.app.goo.gl/abc123' }], adminPhones: [] });
+        functions: [{ name: 'Haldi', venue: 'Lake lawn', mapLink: 'https://maps.app.goo.gl/abc123' }], couplePhones: [] });
       const subs = await adb.collection(`celebrations/${r.data.id}/subEvents`).get();
       if (subs.docs[0]?.get('mapLink') !== 'https://maps.app.goo.gl/abc123') throw new Error(JSON.stringify(subs.docs.map((d) => d.data())));
     });
@@ -553,8 +566,8 @@ async function main() {
   console.log('\nWedding account (its own Google account, photos copied to its Drive)');
   {
     const bucket = requireFn('firebase-admin/storage').getStorage().bucket('demo-sceno.appspot.com');
-    const rep = await as('nehal', { representative: true });
-    const W = (await rep.call('createCelebration', { couple: ['Zoya', 'Arjun'], city: 'Goa', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi'], adminPhones: [] })).data.id;
+    const rep = await as(REP, { representative: true });
+    const W = (await rep.call('createCelebration', { couple: ['Zoya', 'Arjun'], city: 'Goa', startsAt: '2026-12-10T18:30:00.000Z', endsAt: '2026-12-11T18:29:00.000Z', functions: ['Haldi'], couplePhones: [] })).data.id;
     let acct;
     await expectOk('setting up a Wedding makes its account, named after the Couple, with a Firebase user', async () => {
       acct = await until('the account', async () => { const s = await adb.doc(`weddingAccounts/${W}`).get(); return s.get('status') === 'ready' && s.data(); });
@@ -603,7 +616,7 @@ async function main() {
     for (const x of [rep, other]) await deleteApp(x.app);
   }
 
-  for (const x of [priya, sunita, stranger, rohan, nehal]) await deleteApp(x.app);
+  for (const x of [priya, sunita, stranger, rohan, rep]) await deleteApp(x.app);
   finish();
 }
 main().catch((e) => { console.error(e); process.exit(1); });

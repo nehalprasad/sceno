@@ -94,7 +94,7 @@ const nameOf = (v: unknown, fallback: Localized): Localized =>
 
 const membersOf = async (cid: string, onlyFamily = false) =>
   (await db().collection(`celebrations/${cid}/members`).get()).docs
-    .filter((m) => !onlyFamily || m.get('role') !== 'guest').map((m) => m.id);
+    .filter((m) => !onlyFamily || m.get('role') === 'family').map((m) => m.id);
 
 /** Every 15 min: remind members ~2 h before each sub-event starts (once per sub-event). */
 export const remindSubEvents = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Asia/Kolkata' }, async () => {
@@ -155,7 +155,7 @@ export async function photoAdded(cid: string, sid: string, uploaderId: string | 
 const same = (a: unknown, b: unknown) =>
   a instanceof Timestamp && b instanceof Timestamp ? a.isEqual(b) : JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** An admin moved a part (time or place): tell everyone who can see it. */
+/** The Representative moved a part (time or place): tell everyone who can see it. */
 export const onSubEventChanged = onDocumentUpdated('celebrations/{cid}/subEvents/{sid}', async (e) => {
   const before = e.data?.before.data(), after = e.data?.after.data();
   if (!before || !after) return;

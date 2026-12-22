@@ -19,7 +19,7 @@ const api: Api = firebaseEnabled ? (fbImpl as unknown as Api) : mockImpl;
 /** The published Patrika, read by Guests (ticket 04). */
 export const patrika = firebaseEnabled ? fbPatrika : mockPatrika;
 
-export const { auth, events, photoService, uploads, people, inbox, moderation, admin, settings, bio } = api;
+export const { auth, events, photoService, uploads, inbox, moderation, settings, bio } = api;
 
 /**
  * "Now" for live/next logic. Mocks freeze time on 13 Dec 2026 11:00 so Haldi is live;

@@ -24,24 +24,12 @@ export function dateRange(start: Date, end: Date): string {
 export const dayTime = (x: Date) => part(x, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
 export interface MemberLike { uid: string; role: string; name?: string; phone?: string; bio?: { name?: string } | null; uploads?: number; joinedAt?: Date }
-export interface AdminRow { phone: string; name: string; joined: boolean }
 
-/**
- * The Wedding's admins other than the Representative. Nothing marks a sign-in yet, so an admin
- * counts as joined once their member record carries a Sceno name (decisions 06 and 09 may change this).
- */
-export function adminRows(members: MemberLike[], representativeId: string): AdminRow[] {
-  return members
-    .filter((m) => m.role === 'admin' && m.uid !== representativeId)
-    .map((m) => ({ phone: m.phone ?? '', name: m.name ?? '', joined: !!m.name?.trim() }));
-}
-
-export interface GuestRow { uid: string; name: string; uploads: number; joinedAt: Date | null }
-/** Everyone in the Wedding who isn't an admin, the latest to join first. The Bio name wins; '' if there is none yet. */
+export interface GuestRow { uid: string; name: string; uploads: number; joinedAt: Date | null; family: boolean }
+/** Everyone in the Wedding, the latest to join first. The Bio name wins; '' if there is none yet. */
 export function guestRows(members: MemberLike[]): GuestRow[] {
   return members
-    .filter((m) => m.role !== 'admin' && m.role !== 'coadmin')
-    .map((m) => ({ uid: m.uid, name: (m.bio?.name || m.name || '').trim(), uploads: m.uploads ?? 0, joinedAt: m.joinedAt ?? null }))
+    .map((m) => ({ uid: m.uid, name: (m.bio?.name || m.name || '').trim(), uploads: m.uploads ?? 0, joinedAt: m.joinedAt ?? null, family: m.role === 'family' }))
     .sort((a, b) => (b.joinedAt?.getTime() ?? 0) - (a.joinedAt?.getTime() ?? 0));
 }
 
@@ -64,15 +52,15 @@ const istLocal = (x: Date) => new Date(x.getTime() + 330 * 60000).toISOString().
 
 /** A saved Wedding as the New Wedding form's values (shared/wedding.mjs WeddingForm), for Edit. */
 export function editForm(page: {
-  wedding: { title: string; city: string; startsAt: Date; endsAt: Date; representativeId: string };
+  wedding: { title: string; city: string; startsAt: Date; endsAt: Date };
   functions: { name: string; startsAt: Date; timeTbd: boolean; place: string; mapLink?: string }[];
-  members: MemberLike[];
+  couplePhones: string[];
 }) {
   const { wedding: w } = page;
   const [a = '', b = ''] = w.title.split(' & ');
   return {
     couple: [a, b], city: w.city, from: istLocal(w.startsAt).slice(0, 10), to: istLocal(w.endsAt).slice(0, 10),
     functions: page.functions.map((f) => ({ name: f.name, at: f.timeTbd ? '' : istLocal(f.startsAt), venue: f.place, mapLink: f.mapLink ?? '' })),
-    admins: page.members.filter((m) => m.role === 'admin' && m.uid !== w.representativeId).map((m) => m.phone ?? '').filter(Boolean),
+    couplePhones: page.couplePhones,
   };
 }

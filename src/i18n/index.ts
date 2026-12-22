@@ -6,7 +6,7 @@ import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import en from './en';
 import hi from './hi';
-import { screensEn, screensHi, partMediaEn, partMediaHi, accessEn, accessHi } from './screens';
+import { screensEn, screensHi, partMediaEn, partMediaHi } from './screens';
 import { loadScriptFonts } from './fonts';
 import { patrikaEn, patrikaHi } from './patrika';
 
@@ -22,7 +22,7 @@ export const langName = (code: Lang) => LANGS.find((x) => x.code === code)!.name
 
 /** Loosely typed translate fn so returnObjects keys and plain keys share one signature. */
 export type Tfn = (key: string, opts?: Record<string, unknown>) => any;
-/** Admin-written text. `en` holds what the admin typed; the rest are filled by the translate function. */
+/** Text a Representative wrote. `en` holds what they typed; the rest are filled by the translate function. */
 export type Localized = { en: string } & { [K in Exclude<Lang, 'en'>]?: string };
 
 /** First device language we support, else English. */
@@ -30,8 +30,8 @@ const deviceLang: Lang = (getLocales().map((x) => x.languageCode).find(isLang) a
 
 i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: { ...en, ...screensEn, partMedia: partMediaEn, access: accessEn, patrika: patrikaEn } },
-    hi: { translation: { ...hi, ...screensHi, partMedia: partMediaHi, access: accessHi, patrika: patrikaHi } },
+    en: { translation: { ...en, ...screensEn, partMedia: partMediaEn, patrika: patrikaEn } },
+    hi: { translation: { ...hi, ...screensHi, partMedia: partMediaHi, patrika: patrikaHi } },
   },
   lng: deviceLang,
   fallbackLng: 'en',

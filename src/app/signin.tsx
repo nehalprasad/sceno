@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { useLang } from '@/i18n';
 import { colors } from '@/theme';
 
-/** Sign in with no Gate pass: admins, or people coming back on a new phone. */
+/** Sign in with no Gate pass: people coming back on a new phone. */
 export default function SignIn() {
   const { t } = useLang();
   const insets = useSafeAreaInsets();

@@ -1,6 +1,6 @@
 /**
  * Per-guest invite links and upload approval.
- *   celebrations/{cid}/inviteLinks/{code}  events: string[] (sub-event ids), createdBy, createdAt  (admins write, see firestore.rules)
+ *   celebrations/{cid}/inviteLinks/{code}  events: string[] (sub-event ids), createdBy, createdAt  (the Representative writes, see firestore.rules)
  *   celebrations/{cid}.holdUploads          true = guests' new photos start as state 'pending'
  */
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';

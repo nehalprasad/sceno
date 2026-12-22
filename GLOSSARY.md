@@ -40,6 +40,10 @@ _Avoid_: Host, organiser, planner
 A person invited to a Wedding who can see its plan and share photos in its album.
 _Avoid_: Attendee, member, user
 
+**Family**:
+A Guest the Representative has marked as family, who also sees the Functions kept for family only and their photos.
+_Avoid_: Admin, co-admin
+
 **Bio**:
 A Guest's own details within a Wedding. What it holds is still to be decided.
 _Avoid_: Profile

@@ -31,8 +31,8 @@ const DEV_NUMBER = '15551234567'; // placeholder shown in dev when no number is 
 const CODES_PER_HOUR = 5;
 
 /**
- * At most 5 codes per phone per rolling hour, shared by the WhatsApp flow, the typed-code
- * fallback (sendOtp) and admin re-verify. Throws resource-exhausted 'hourly_limit' with retryAfterSec.
+ * At most 5 codes per phone per rolling hour, shared by the WhatsApp flow and the typed-code
+ * fallback (sendOtp). Throws resource-exhausted 'hourly_limit' with retryAfterSec.
  */
 export async function takeLoginSlot(phone: string) {
   const ref = db().collection('loginLimits').doc(phone);
@@ -47,8 +47,8 @@ export async function takeLoginSlot(phone: string) {
   });
 }
 
-/** Creates a pending WhatsApp code for `phone`. `extra` marks re-verify logins (purpose, uid). */
-export async function createWaLogin(phone: string, extra: Record<string, unknown> = {}) {
+/** Creates a pending WhatsApp code for `phone`. */
+async function createWaLogin(phone: string) {
   await takeLoginSlot(phone);
   // A code unique among live logins, so the webhook can find it by code alone.
   let code = '';
@@ -60,14 +60,13 @@ export async function createWaLogin(phone: string, extra: Record<string, unknown
   if (!code) throw new HttpsError('unavailable', 'try_again');
   const secret = randomBytes(24).toString('hex');
   const ref = await db().collection('waLogins').add({
-    phone, code, secretHash: hash(secret), status: 'pending', ...extra,
+    phone, code, secretHash: hash(secret), status: 'pending',
     expiresAt: Timestamp.fromMillis(Date.now() + TTL_MS), createdAt: Timestamp.now(),
   });
   const waNumber = (SCENO_WA_NUMBER.value() || (isDev() ? DEV_NUMBER : '')).replace(/\D/g, '');
   if (!waNumber) throw new HttpsError('failed-precondition', 'not_configured');
   return { loginId: ref.id, secret, code, waNumber, expiresInSec: TTL_MS / 1000, dev: isDev() };
 }
-export const WA_SECRETS = [META_WA_TOKEN, SCENO_WA_NUMBER];
 
 export const startWaLogin = onCall({ secrets: [META_WA_TOKEN, SCENO_WA_NUMBER] }, async (req) => {
   const { phone } = req.data as { phone: unknown };
@@ -81,7 +80,7 @@ export const checkWaLogin = onCall(async (req) => {
   const ref = db().collection('waLogins').doc(loginId);
   const phone = await db().runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data();
-    if (!d || d.secretHash !== hash(secret) || d.purpose) throw new HttpsError('not-found', 'unknown'); // re-verify codes never mint tokens
+    if (!d || d.secretHash !== hash(secret)) throw new HttpsError('not-found', 'unknown');
     if (d.status !== 'verified') {
       if ((d.expiresAt as Timestamp).toMillis() < Date.now()) throw new HttpsError('deadline-exceeded', 'expired');
       return null;

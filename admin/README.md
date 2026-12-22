@@ -58,11 +58,15 @@ Tabs on each Wedding's page, for Weddings the signed-in Representative set up (`
 - **Waiting:** turn **Hold uploads for approval** on or off, and Approve or Reject what is held.
 - **Deleted:** hidden and deleted photos, with days left; Restore, or Delete forever. Delete forever asks for the
   Representative's password; the server only does it within 5 minutes of it being typed (`freshPassword` in `functions/src/reverify.ts`).
-- **Guests:** who has joined, with Remove from Wedding. A removed Guest can come back with a Pass code they still have.
+- **Guests:** who has joined, a **Family** tick for those who may see Functions kept for family only, and Remove from Wedding. A removed Guest can come back with a Pass code they still have.
 
 Deploy the rules, indexes and functions together with the site: `firebase deploy --only firestore,functions,hosting:admin`.
 
+## The Couple (ticket v2/11)
+
+The app has no admins: the Couple are Guests and join with a Pass code. The form's **Couple's phone numbers** are only for contacting
+them. They sit in `celebrations/{id}/private/contact`, which only the Wedding's Representative can read.
+
 ## Waiting on decisions
 
-- **06, roles:** an admin counts as "Joined" once their member record has a Sceno name; nothing records a sign-in yet.
 - **09, onboarding flow:** the steps follow the clean demo; the final flow may reorder them.

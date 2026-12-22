@@ -16,3 +16,8 @@
 - The rules tests show a member can't moderate and a Representative can.
 - `tsc` passes in all three projects.
 - No screenshots.
+
+**Settled with the user (2026-12-22):**
+- **Sign in** stays on Welcome, for people coming back on a new phone and for saving photos.
+- The website's "Admins" field is now **Couple's phone numbers**, for contact only.
+- Members can be `guest` or `family`. The Representative marks Family in the Guests tab, so private Functions still work.

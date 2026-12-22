@@ -1,17 +1,17 @@
 /**
- * Auto-translation of what admins write.
+ * Auto-translation of what Representatives write.
  *
  *   celebrations/{cid}                    title, city, venue (Localized), inviteText (string) -> inviteTextI18n
  *   celebrations/{cid}/subEvents/{sid}    place, dress, note (Localized)
  *
- * Each field ends up as { en, hi, mr, ta, te, bn, gu, pa, _src }. `en` is what the admin typed (any language;
+ * Each field ends up as { en, hi, mr, ta, te, bn, gu, pa, _src }. `en` is what the Representative typed (any language;
  * Google detects it). `_src` remembers the text the other languages were made from, so a translation runs only
- * when the admin's text changes, and our own write never triggers another round. Event names (Haldi…) are not
+ * when their text changes, and our own write never triggers another round. Event names (Haldi…) are not
  * touched: sub-event `name` is not in the list.
  *
  * Engine: Google Cloud Translation API (Basic, v2), called with the function's own service account, no key.
  *   Free: first 500,000 characters a month. Past that: US$20 per million characters (billed per character sent,
- *   ×7 here since each text goes to 7 languages). A typical event (~2,000 characters of admin text) costs ~14,000.
+ *   ×7 here since each text goes to 7 languages). A typical event (~2,000 characters of text) costs ~14,000.
  *   One-time setup: enable "Cloud Translation API" in the Google Cloud console for this project.
  * Emulator: no call is made; each language gets "[xx] text" so the flow is testable offline.
  *   Set TRANSLATE_LIVE=true in functions/.env.local to call the real API from the emulator.
@@ -32,7 +32,7 @@ async function accessToken(): Promise<string> {
 
 /** Translates many strings into one language in a single request. */
 async function translateMany(texts: string[], target: string): Promise<string[]> {
-  if (mock()) return texts; // emulator: keep the admin's words, never fake placeholder text
+  if (mock()) return texts; // emulator: keep the original words, never fake placeholder text
   const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? '';
   const r = await fetch('https://translation.googleapis.com/language/translate/v2', {
     method: 'POST',
@@ -41,7 +41,7 @@ async function translateMany(texts: string[], target: string): Promise<string[]>
   });
   if (!r.ok) throw new Error(`translate ${target} ${r.status} ${await r.text()}`);
   const d = (await r.json()) as { data: { translations: { translatedText: string; detectedSourceLanguage?: string }[] } };
-  // If the admin already wrote in this language, keep their words.
+  // If they already wrote in this language, keep their words.
   return d.data.translations.map((t, i) => (t.detectedSourceLanguage === target ? texts[i] : t.translatedText));
 }
 
@@ -57,7 +57,7 @@ export async function translatePatch(data: Record<string, unknown>, fields: stri
     const text = typeof data[f] === 'string' ? (data[f] as string).trim() : '';
     const cur = data[out] as Loc | undefined;
     if (text && cur?._src !== text) jobs.push({ key: out, text, base: { en: text } });
-    if (!text && cur) jobs.push({ key: out, text: '', base: {} }); // admin cleared the message
+    if (!text && cur) jobs.push({ key: out, text: '', base: {} }); // they cleared the message
   }
   if (!jobs.length) return null;
   const todo = jobs.filter((j) => j.text);

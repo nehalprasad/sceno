@@ -1,5 +1,6 @@
 rules_version = '2';
-// Layout: see src/services/fb/index.ts. Counters and roles beyond "guest" are written by Cloud Functions.
+// Layout: see src/services/fb/index.ts. Counters are written by Cloud Functions.
+// Members are 'guest' or 'family'. Neither can moderate or edit: that is the Wedding's Representative, on the website (admin/).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
@@ -8,14 +9,14 @@ service cloud.firestore {
     function memberDoc(cid) { return /databases/$(db)/documents/celebrations/$(cid)/members/$(request.auth.uid); }
     function member(cid) { return signedIn() && exists(memberDoc(cid)); }
     function role(cid) { return get(memberDoc(cid)).data.role; }
-    function isAdmin(cid) { return member(cid) && role(cid) in ['admin', 'coadmin']; }
-    function isFamily(cid) { return member(cid) && role(cid) in ['admin', 'coadmin', 'family']; }
-    // The Representative (or Staff member) who set this Wedding up. Independent of membership, so it holds when they aren't in the Wedding.
+    // Family also see Functions marked private. The Representative chooses who (members.role). Any other role counts as a Guest.
+    function isFamily(cid) { return member(cid) && role(cid) == 'family'; }
+    function repClaim() { return signedIn() && (request.auth.token.get('representative', false) == true || isStaff()); }
+    // The Representative (or Staff member) who set this Wedding up. Independent of membership: they aren't in the Wedding.
     function isRep(cid) {
-      return signedIn() && (request.auth.token.get('representative', false) == true || isStaff())
-        && get(/databases/$(db)/documents/celebrations/$(cid)).data.get('representativeId', null) == request.auth.uid;
+      return repClaim() && get(/databases/$(db)/documents/celebrations/$(cid)).data.get('representativeId', null) == request.auth.uid;
     }
-    // Per-guest invites: members.events is 'all' or a list of sub-event ids. Family and admins always see every part.
+    // Per-guest invites: members.events is 'all' or a list of sub-event ids. Family always see every part.
     function myParts(cid) { return get(memberDoc(cid)).data.get('events', 'all'); }
     function canSeePart(cid, sid) { return isFamily(cid) || myParts(cid) == 'all' || sid in myParts(cid); }
     function holdUploads(cid) { return get(/databases/$(db)/documents/celebrations/$(cid)).data.get('holdUploads', false) == true; }
@@ -43,7 +44,6 @@ service cloud.firestore {
     match /otp/{id} { allow read, write: if false; }
     match /waLogins/{id} { allow read, write: if false; }
     match /loginLimits/{id} { allow read, write: if false; }
-    match /reverify/{id} { allow read, write: if false; }
 
     match /users/{uid} {
       allow read: if request.auth.uid == uid;
@@ -63,8 +63,9 @@ service cloud.firestore {
 
     match /celebrations/{cid} {
       allow read: if member(cid) || isRep(cid);
+      // The website's list of Weddings: provable from its query, where representativeId == the caller.
+      allow list: if repClaim() && resource.data.representativeId == request.auth.uid;
       allow update: if isRep(cid) && onlyChanges(['holdUploads']) && request.resource.data.holdUploads is bool; // the rest: updateWedding
-      allow update: if isAdmin(cid) && onlyChanges(['title', 'city', 'venue', 'startsAt', 'endsAt', 'coverAccent', 'private', 'inviteMedia', 'inviteText', 'holdUploads']);
       allow create, delete: if false; // createCelebration function
 
       // Patrika: the Wedding's animated invitation. Two docs: patrika/draft and patrika/published.
@@ -78,43 +79,41 @@ service cloud.firestore {
       }
       match /members/{uid} {
         allow read: if member(cid) || isRep(cid);
-        // All admins are equal: any admin may change anyone's role (including other admins) or remove them,
-        // but never their own record, so an event always keeps at least one admin.
-        allow update: if isAdmin(cid) && uid != request.auth.uid && onlyChanges(['role', 'relation', 'events'])
-          && request.resource.data.role in ['guest', 'family', 'admin'];
-        allow delete: if isAdmin(cid) && uid != request.auth.uid;
-        // On the website a Representative removes Guests; admins are changed with Edit (updateWedding).
-        allow delete: if isRep(cid) && uid != request.auth.uid && resource.data.role in ['guest', 'family'];
-        allow create: if false; // joinCelebration function
+        // The Representative marks a Guest as Family (or back), and removes Guests. Nobody changes their own record.
+        allow update: if isRep(cid) && onlyChanges(['role']) && request.resource.data.role in ['guest', 'family'];
+        allow delete: if isRep(cid);
+        allow create: if false; // joinCelebration, redeemGatePass
+      }
+      // The Couple's phone numbers (private/contact): their Representative only, never Guests. createCelebration and updateWedding write them.
+      match /private/{docId} {
+        allow read: if isRep(cid);
+        allow write: if false;
       }
       match /invites/{iid} {
-        allow read: if isAdmin(cid);
-        allow create, update, delete: if isAdmin(cid);
+        allow read, write: if isRep(cid);
       }
       // Invite links for chosen parts: inviteLinks/{code} { events: [sid...] }. joinCelebration reads them server-side.
       match /inviteLinks/{code} {
-        allow read, create, delete: if isAdmin(cid);
+        allow read, create, delete: if isRep(cid);
         allow update: if false;
       }
       match /subEvents/{sid} {
         allow read: if isRep(cid) || (member(cid) && (resource.data.private != true || isFamily(cid)) && canSeePart(cid, sid));
-        allow create, delete: if isAdmin(cid);
-        allow update: if isAdmin(cid) && !onlyChanges(['photoCount', 'guestCount']);
+        allow write: if false; // createCelebration, updateWedding
       }
       match /photos/{pid} {
         // The Wedding's Representative sees every photo, to moderate them on the website.
         allow read: if isRep(cid);
-        // Your own uploads always; otherwise visible ones (admins see hidden/deleted), private only for family.
+        // Your own uploads always; otherwise visible ones, private only for family.
         allow read: if member(cid) && (
           resource.data.uploaderId == request.auth.uid ||
-          ((resource.data.private != true || isFamily(cid)) && canSeePart(cid, resource.data.subEventId) && (resource.data.state == 'visible' || isAdmin(cid))));
+          ((resource.data.private != true || isFamily(cid)) && canSeePart(cid, resource.data.subEventId) && resource.data.state == 'visible'));
         allow create: if member(cid)
           && request.resource.data.uploaderId == request.auth.uid
           && canSeePart(cid, request.resource.data.subEventId)
-          // With "hold uploads for approval" on, guests' photos start as pending; admins may publish straight away.
-          && (request.resource.data.state == 'pending' || (request.resource.data.state == 'visible' && (!holdUploads(cid) || isAdmin(cid))))
+          // With "hold uploads for approval" on, new photos start as pending.
+          && (request.resource.data.state == 'pending' || (request.resource.data.state == 'visible' && !holdUploads(cid)))
           && request.resource.data.private == (get(/databases/$(db)/documents/celebrations/$(cid)/subEvents/$(request.resource.data.subEventId)).data.private == true);
-        allow update: if isAdmin(cid) && onlyChanges(['state', 'stateAt', 'tags']);
         allow update: if isRep(cid) && onlyChanges(['state', 'stateAt'])
           && request.resource.data.state in ['visible', 'hidden', 'deleted'] && request.resource.data.stateAt == request.time;
         allow delete: if false; // purgePhotos / deleteAccount functions

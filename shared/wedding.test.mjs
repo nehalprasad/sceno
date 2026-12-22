@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { weddingRequest, createWedding, joinLink, FUNCTIONS } from './wedding.mjs';
 
-const base = { couple: ['Riya', 'Dev'], city: 'Goa', from: '2026-12-03', to: '2026-12-05', functions: [], admins: [] };
+const base = { couple: ['Riya', 'Dev'], city: 'Goa', from: '2026-12-03', to: '2026-12-05', functions: [], couplePhones: [] };
 
 test('dates are IST: from midnight on the first day to 11:59 PM on the last', () => {
   const r = weddingRequest(base);
@@ -16,14 +16,14 @@ test('each function keeps its IST time and venue; untimed ones send no startsAt'
   const r = weddingRequest({ ...base, functions: [{ name: 'Haldi', at: '2026-12-03T10:30', venue: ' Beach lawn ' }, { name: 'Pheras' }] });
   assert.deepEqual(r.functions, [{ name: 'Haldi', startsAt: '2026-12-03T05:00:00.000Z', venue: 'Beach lawn' }, { name: 'Pheras', venue: '' }]);
 });
-test('admin phones: spaces dropped, bare 10-digit numbers get +91, blanks ignored', () => {
-  assert.deepEqual(weddingRequest({ ...base, admins: ['+91 98111 11111', '9822222222', ' '] }).adminPhones, ['+919811111111', '+919822222222']);
+test('Couple’s phones: spaces dropped, bare 10-digit numbers get +91, blanks ignored', () => {
+  assert.deepEqual(weddingRequest({ ...base, couplePhones: ['+91 98111 11111', '9822222222', ' '] }).couplePhones, ['+919811111111', '+919822222222']);
 });
 test('refuses with the field name', () => {
   for (const [form, field] of [
     [{ ...base, couple: ['Riya', ' '] }, 'couple'], [{ ...base, city: '' }, 'city'], [{ ...base, from: '3 Dec' }, 'from'],
     [{ ...base, to: '2026-12-01' }, 'to'], [{ ...base, from: '2026-02-31', to: '' }, 'from'], [{ ...base, to: '2026-12-20' }, 'to'],
-    [{ ...base, functions: [{ name: 'Haldi', at: '2026-12-03T25:99' }] }, 'functions'], [{ ...base, admins: ['12'] }, 'admins'], [{ ...base, functions: [{ name: 'Brunch' }] }, 'functions'],
+    [{ ...base, functions: [{ name: 'Haldi', at: '2026-12-03T25:99' }] }, 'functions'], [{ ...base, couplePhones: ['12'] }, 'couplePhones'], [{ ...base, functions: [{ name: 'Brunch' }] }, 'functions'],
   ]) assert.throws(() => weddingRequest(form), (e) => e.field === field, field);
 });
 test('the functions offered are the ones the backend knows', () => {
