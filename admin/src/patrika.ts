@@ -80,13 +80,21 @@ export function mediaPath(weddingId: string, name: string, file: { name: string;
   return `patrika/${weddingId}/${name}-${stamp}.${ext}`;
 }
 
-/** Switching Template keeps photos only for slots of the same id and shape. */
+/**
+ * Switching Template keeps each photo whose slot the new one has too, re-cropped to that slot's shape around the
+ * same centre and at the same zoom. The image's own shape comes from its old crop, so nothing needs loading.
+ */
 export function withTemplate(draft: PatrikaDoc, templateId: string): PatrikaDoc {
   const from = templateMeta(draft.templateId), to = templateMeta(templateId);
-  const photos = Object.fromEntries(Object.entries(draft.photos).filter(([id]) => {
+  const photos: PatrikaDoc['photos'] = {};
+  for (const [id, photo] of Object.entries(draft.photos)) {
     const a = from.slots.find((s) => s.id === id), b = to.slots.find((s) => s.id === id);
-    return a && b && Math.abs(a.aspect - b.aspect) < 1e-6;
-  }));
+    if (!a || !b) continue;
+    const { crop } = photo;
+    const img = { width: (a.aspect * crop.h) / crop.w, height: 1 };
+    photos[id] = a.aspect === b.aspect ? photo
+      : { ...photo, crop: cropFor(img, b.aspect, zoomOf(img, a.aspect, crop), crop.x + crop.w / 2, crop.y + crop.h / 2) };
+  }
   return { ...draft, templateId: to.id, photos };
 }
 

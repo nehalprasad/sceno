@@ -87,6 +87,22 @@ test('switching to the same Template keeps the photos; an unknown one falls back
   expect(withTemplate(full(), 'nope').templateId).toBe('floral');
 });
 
+test('changing Template keeps every photo, re-cropped to the new slot around the same spot and zoom', () => {
+  for (const img of [wide, tall]) {
+    const crop = cropFor(img, 4 / 5, 2, 0.4, 0.5);
+    const d: PatrikaDoc = { ...full(), photos: { ...full().photos, hero: { path: 'p/hero.jpg', crop } } };
+    const royal = withTemplate(d, 'royal');
+    expect(Object.keys(royal.photos).sort()).toEqual(Object.keys(d.photos).sort());
+    const c = royal.photos.hero.crop;
+    expect(royal.photos.hero.path).toBe('p/hero.jpg');
+    expect((c.w * img.width) / (c.h * img.height)).toBeCloseTo(3 / 5, 2); // Royal's hero shape, so nothing is stretched
+    expect(zoomOf(img, 3 / 5, c)).toBeCloseTo(2, 1);
+    expect(c.x + c.w / 2).toBeCloseTo(crop.x + crop.w / 2, 2);
+    const back = withTemplate(royal, 'floral').photos.hero.crop;
+    for (const k of ['x', 'y', 'w', 'h'] as const) expect(back[k]).toBeCloseTo(crop[k], 2);
+  }
+});
+
 test('the preview link opens the app', () => {
   expect(previewLink('abc_DEF-123')).toBe('sceno://patrika/preview/abc_DEF-123');
 });
