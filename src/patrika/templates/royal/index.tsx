@@ -298,5 +298,5 @@ const styles = StyleSheet.create({
 });
 
 export const Royal: PatrikaTemplate = {
-  meta, Backdrop, Content, ground: royal.ground, chrome: { ink: royal.ivory, surface: royal.groundRaised },
+  meta, Backdrop, Content, ground: royal.ground, chrome: { ink: royal.ivory, surface: royal.groundRaised }, statusBar: 'light',
 };

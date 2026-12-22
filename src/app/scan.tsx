@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Button, Icon, Txt } from '@/components/ui';
 import { Page, TopBar } from '@/components/kit';
 import { useLang } from '@/i18n';
-import { colors, fonts, fontsFor, radius } from '@/theme';
+import { colors, fontsFor, radius } from '@/theme';
 import { gatePassRoute, parseGatePass } from '@/lib/gatePass';
 
 export default function Scan() {

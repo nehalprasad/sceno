@@ -1,6 +1,6 @@
 /** Services for guests, notifications, moderation, uploads and admin. Mock-backed; Firebase swaps in via ./firebase. */
 import { celebrations, MOCK_NOW, photos, reverify, subEvents } from './data';
-import type { SubEventInput, InviteUpdate, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role, SubEvent } from '../types';
+import type { SubEventInput, InviteUpdate, PartCoverUpdate, AdminStats, Celebration, Guest, Notice, Photo, PickedAsset, Prefs, UploadOpts, Removed, Role } from '../types';
 
 const wait = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 

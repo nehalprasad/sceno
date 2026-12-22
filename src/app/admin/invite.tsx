@@ -8,10 +8,9 @@ import { Page, Sheet, Toast, TopBar, useToast } from '@/components/kit';
 import { inviteMessage, ShareSheet } from '@/components/ShareSheet';
 import { shareInvite } from '@/lib/shareInvite';
 import { useLang } from '@/i18n';
-import { dateRange } from '@/lib/dates';
 import { useSession } from '@/lib/session';
 import { admin, events, people } from '@/services';
-import { colors, fonts, fontsFor, radius } from '@/theme';
+import { colors, fontsFor, radius } from '@/theme';
 
 type Media = 'card' | 'video' | 'none';
 const WA_BUBBLE = '#DCF3D0';

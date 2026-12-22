@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Chip, Icon, PhotoTile, Txt, useAsync } from '@/components/ui';
 import { Page, Sheet, TopBar } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { events, moderation, photoService } from '@/services';
 import { colors, radius } from '@/theme';
+import { useAppSize } from '@/lib/appSize';
 
 export default function Moderate() {
   const { t, pn } = useLang();
-  const { width } = useWindowDimensions();
+  const { width } = useAppSize();
   const { celebrationId } = useSession();
   const { data: subs } = useAsync(() => events.subEvents(celebrationId), [celebrationId]);
   const withPhotos = (subs ?? []).filter((s) => s.photoCount);

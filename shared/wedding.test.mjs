@@ -30,10 +30,10 @@ test('the functions offered are the ones the backend knows', () => {
   assert.ok(['Haldi', 'Mehendi', 'Sangeet', 'Pheras', 'Reception'].every((f) => FUNCTIONS.includes(f)));
   assert.equal(FUNCTIONS.length, 16);
 });
-test('createWedding calls createCelebration then issueGatePasses', async () => {
+test('createWedding calls createCelebration then issueGatePasses, returning the Card code and personal codes', async () => {
   const calls = [];
-  const call = async (name, data) => { calls.push([name, data]); return name === 'createCelebration' ? { id: 'w1' } : { codes: ['ABCDEFGH'] }; };
-  assert.deepEqual(await createWedding(call, base, 3), { id: 'w1', codes: ['ABCDEFGH'] });
+  const call = async (name, data) => { calls.push([name, data]); return name === 'createCelebration' ? { id: 'w1' } : { cardCode: 'CARD2345', codes: ['ABCDEFGH'] }; };
+  assert.deepEqual(await createWedding(call, base, 3), { id: 'w1', cardCode: 'CARD2345', codes: ['ABCDEFGH'] });
   assert.equal(calls[0][0], 'createCelebration');
   assert.deepEqual(calls[1], ['issueGatePasses', { weddingId: 'w1', count: 3 }]);
 });

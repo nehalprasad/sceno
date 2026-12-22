@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, PhotoTile, Txt, useAsync } from '@/components/ui';
 import { Page, TopBar } from '@/components/kit';
 import { useLang } from '@/i18n';
@@ -7,6 +8,7 @@ import { useSession } from '@/lib/session';
 import { events, moderation, now } from '@/services';
 import { colors, eventAccents, radius } from '@/theme';
 import { ReverifyModal } from '@/components/ReverifyModal';
+import { useAppSize } from '@/lib/appSize';
 
 const KEEP_DAYS = 30;
 const DANGER = '#A3272F';
@@ -14,8 +16,10 @@ const DANGER = '#A3272F';
 export default function Deleted() {
   const { celebrationId } = useSession();
   const { t, pn } = useLang();
-  const { width } = useWindowDimensions();
-  const { data, reload } = useAsync(() => moderation.list(celebrationId), []);
+  const { width } = useAppSize();
+  const { data, reload } = useAsync(() => moderation.list(celebrationId), [celebrationId]);
+  // Photos are deleted from other screens (the photo viewer, Moderate); refresh whenever this screen comes back into view.
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const { data: subs } = useAsync(() => events.subEvents(celebrationId), [celebrationId]);
   const [tab, setTab] = useState<'deleted' | 'hidden'>('deleted');
   const [selecting, setSelecting] = useState(false);

@@ -3,17 +3,13 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { cacheDirectory, deleteAsync, downloadAsync, makeDirectoryAsync } from 'expo-file-system/legacy';
 import type { Photo } from '@/services';
 
-export interface DlProgress { done: number; total: number; saved: number; skipped: number; failed: number }
-export type DlResult = DlProgress & { status: 'done' | 'cancelled' | 'denied' };
+import type { DlProgress, DlResult } from '@/lib/downloadable';
+
+export { downloadable, type DlProgress, type DlResult } from '@/lib/downloadable';
 
 const key = (cid: string) => `sceno.saved.${cid}`;
 async function savedIds(cid: string): Promise<Set<string>> {
   try { return new Set(JSON.parse((await AsyncStorage.getItem(key(cid))) ?? '[]')); } catch { return new Set(); }
-}
-
-/** Photos that Download all may save: visible, and the uploader allows it (your own always). */
-export function downloadable(photos: Photo[], myId?: string) {
-  return photos.filter((p) => !p.hidden && (!p.noDownload || p.uploadedBy.id === myId));
 }
 
 /**

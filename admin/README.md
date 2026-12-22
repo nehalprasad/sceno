@@ -25,7 +25,7 @@ Anyone without the `representative` claim who signs in sees "Representatives onl
 
 ```bash
 npm --prefix admin test        # rules shown on the site (vitest)
-node --test shared/            # Wedding form → createCelebration request
+node --test shared/*.test.mjs   # Wedding form → createCelebration request
 npm --prefix admin run typecheck
 ```
 

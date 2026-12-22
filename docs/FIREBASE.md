@@ -48,6 +48,25 @@ Ports used: Auth 9098, Firestore 8085, Storage 9198, Functions 5011, UI 4010.
 - `firestore.indexes.json`: indexes the queries need.
 - `scripts/seed.mjs`: demo data, emulator only (refuses to run on a real project).
 
+## The Guest app in a browser
+
+The same Expo app runs on the web (mock, emulator or cloud mode, as above).
+
+```bash
+npm run web          # dev server; open the address it prints
+npm run export:web   # static site in dist/, ready for any static host
+```
+
+- `npm install` copies Skia's `canvaskit.wasm` into `public/` (the `postinstall` script). The Patrika needs it; it is git-ignored, so rerun `npm install` if it goes missing.
+- What changes on the web: Download all saves one `.zip` of the album, a single photo saves as a file, Add to calendar downloads an `.ics`, Share uses the browser's share sheet or copies the link, and alerts are drawn by the app. Push notifications, face matching and the offline upload queue (it does not survive a reload) are phone-only.
+- Downloads fetch photos from Storage, so the bucket must allow your web address (CORS). Save this as `cors.json`, replacing the origin with where the web app is served, then apply it once:
+  ```json
+  [{ "origin": ["https://YOUR-WEB-ADDRESS"], "method": ["GET"], "maxAgeSeconds": 3600 }]
+  ```
+  ```bash
+  gcloud storage buckets update gs://YOUR-BUCKET --cors-file=cors.json
+  ```
+
 ## Still to do before launch
 
 - MSG91 (or Meta Cloud API) WhatsApp authentication template approved, plus the real keys.

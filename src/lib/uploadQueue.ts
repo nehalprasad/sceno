@@ -12,11 +12,11 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Network from 'expo-network';
 import { settings, uploads } from '@/services';
-import { reportUploadsDone } from '@/lib/push';
+import { reportUploadsDone } from '@/lib/uploadsDone';
+import { copyExists, keepCopy, queuePersists, removeCopy } from '@/lib/queueFiles';
 
 const KEY = 'sceno.uploadQueue.v1';
 const LONG_SIDE = 2000;
@@ -47,10 +47,10 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-const dir = () => { const d = new Directory(Paths.document, 'upload-queue'); if (!d.exists) d.create({ intermediates: true }); return d; };
 const newId = () => Array.from({ length: 20 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 62)]).join('');
 
 async function save() {
+  if (!queuePersists) return;
   try { await AsyncStorage.setItem(KEY, JSON.stringify(jobs)); } catch { /* next save retries */ }
 }
 function update(id: string, patch: Partial<Job>) {
@@ -62,7 +62,7 @@ let loaded: Promise<void> | null = null;
 function load() {
   loaded ??= (async () => {
     try {
-      const raw = await AsyncStorage.getItem(KEY);
+      const raw = queuePersists ? await AsyncStorage.getItem(KEY) : null;
       const saved: Job[] = raw ? JSON.parse(raw) : [];
       // A job that was mid-upload when the app died goes back in line, immediately.
       jobs = [...saved.map((j) => (j.state === 'uploading' ? { ...j, state: 'queued' as const, nextAt: 0 } : j)), ...jobs];
@@ -77,14 +77,11 @@ export interface NewPhoto { uri: string; width: number; height: number; takenAt?
 /** Adds photos to the queue (copied to safe storage first) and starts uploading. */
 export async function enqueue(celebrationId: string, by: { id: string; name: string }, photos: NewPhoto[]) {
   await load();
-  const d = dir();
   const added: Job[] = [];
   for (const p of photos) {
     const id = newId();
-    const ext = (p.uri.split('?')[0].match(/\.(\w{2,5})$/)?.[1] ?? 'jpg').toLowerCase();
-    const dest = new File(d, `${id}.${ext}`);
-    new File(p.uri).copy(dest);
-    added.push({ id, celebrationId, subEventId: p.subEventId, by, file: dest.uri, width: p.width, height: p.height, takenAt: p.takenAt,
+    const file = keepCopy(p.uri, id);
+    added.push({ id, celebrationId, subEventId: p.subEventId, by, file, width: p.width, height: p.height, takenAt: p.takenAt,
       state: 'queued', attempts: 0, nextAt: 0 });
   }
   jobs = [...jobs, ...added];
@@ -158,14 +155,14 @@ async function uploadOne(j: Job, fullQuality: boolean) {
   progress = { ...progress, [j.id]: 0 }; emit();
   let temp: string | undefined;
   try {
-    if (!new File(j.file).exists) throw new Error('file_missing');
+    if (!copyExists(j.file)) throw new Error('file_missing');
     const p = await prepare(j, fullQuality);
     temp = p.temp;
     await uploads.put(j.celebrationId, { uri: p.uri, width: p.width, height: p.height, takenAt: j.takenAt }, j.subEventId, j.by, {
       id: j.id,
       onProgress: (f) => { progress = { ...progress, [j.id]: f }; emit(); },
     });
-    try { new File(j.file).delete(); } catch { /* leftover file is harmless */ }
+    removeCopy(j.file);
     jobs = jobs.filter((x) => x.id !== j.id);
     doneThisRun += 1;
     unreported[j.celebrationId] = (unreported[j.celebrationId] ?? 0) + 1;
@@ -178,7 +175,7 @@ async function uploadOne(j: Job, fullQuality: boolean) {
     update(j.id, { state: give ? 'failed' : 'queued', nextAt: Date.now() + backoffMs(attempts), error: msg, attempts });
     if (__DEV__) console.warn('[uploadQueue]', j.id, msg);
   } finally {
-    if (temp) { try { new File(temp).delete(); } catch { /* cache */ } }
+    if (temp) removeCopy(temp);
     const { [j.id]: _, ...rest } = progress; void _;
     progress = rest; emit();
   }
@@ -188,7 +185,7 @@ async function uploadOne(j: Job, fullQuality: boolean) {
 export function discard(id: string) {
   const j = jobs.find((x) => x.id === id);
   if (!j || j.state === 'uploading') return;
-  try { new File(j.file).delete(); } catch { /* ignore */ }
+  removeCopy(j.file);
   jobs = jobs.filter((x) => x.id !== id); emit(); void save();
 }
 

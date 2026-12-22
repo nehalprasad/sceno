@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { shareInvite } from '@/lib/shareInvite';
 import QRCode from 'react-native-qrcode-svg';
@@ -9,6 +9,7 @@ import { Button, Txt } from '@/components/ui';
 import { Sheet } from '@/components/kit';
 import { useLang } from '@/i18n';
 import { dateRange } from '@/lib/dates';
+import { fileName, saveUrl } from '@/lib/webFiles';
 import { admin, Celebration } from '@/services';
 import { colors, radius } from '@/theme';
 
@@ -42,6 +43,14 @@ export function ShareSheet({ c, visible, onClose, onToast }: { c: Celebration; v
   const link = admin.inviteLink(c.joinCode ?? c.id);
 
   async function save() {
+    if (Platform.OS === 'web') {
+      try {
+        const uri = await captureRef(ref, { format: 'png', quality: 1, result: 'data-uri' });
+        await saveUrl(uri, fileName(`${c.title.en || 'sceno'}-qr`, 'png'));
+        onClose(); onToast(t('invite.qrDownloaded'));
+      } catch (e) { console.warn('save QR failed', e); onClose(); onToast(t('common.somethingWrong')); }
+      return;
+    }
     const perm = await MediaLibrary.requestPermissionsAsync(true);
     if (!perm.granted) return onToast(t('upload.permission'));
     try {

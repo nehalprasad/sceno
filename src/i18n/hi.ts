@@ -5,6 +5,7 @@ const hi: Strings = {
   parts: { weddingDay: 'शादी का दिन', roka: 'रोका', sagai: 'सगाई', tilak: 'तिलक', ganeshPuja: 'गणेश पूजा', mataKiChowki: 'माता की चौकी', chooda: 'चूड़ा', haldi: 'हल्दी', mehendi: 'मेहंदी', sangeet: 'संगीत', cocktail: 'कॉकटेल', baraat: 'बारात', jaimala: 'जयमाला', pheras: 'फेरे', vidaai: 'विदाई', reception: 'रिसेप्शन', grihPravesh: 'गृह प्रवेश' },
   common: {
     back: 'वापस',
+    ok: 'ठीक है',
     photos_one: '{{count}} फ़ोटो',
     photos_other: '{{count}} फ़ोटो',
     liveNow: 'अभी चल रहा है',
@@ -111,6 +112,10 @@ const hi: Strings = {
     upNext: 'आगे',
     happeningNow: 'अभी चल रहा है',
     seeAll: 'सब देखें',
+    timeline: 'फ़ोटो टाइमलाइन',
+    timelineHint: 'किसी फ़ंक्शन पर टैप करें, उसकी फ़ोटो समय के हिसाब से देखें',
+    timelineScroll: 'दिन भर की फ़ोटो के लिए बगल में स्क्रॉल करें · किसी समय पर टैप करें, उस समय की सारी फ़ोटो देखें',
+    seeMore: 'और देखें',
     noPhotosYet: 'अभी कोई फ़ोटो नहीं। सबसे पहले आप जोड़ें।',
   },
   itinerary: {

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import Animated, {
   Easing, FadeIn, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
@@ -12,6 +13,7 @@ import type { PatrikaData } from './data';
 import { getTemplate } from './registry';
 import type { PatrikaTemplate, TemplateProps } from './types';
 import { useSong } from './useSong';
+import { useAppSize } from '@/lib/appSize';
 
 export interface PatrikaViewProps {
   templateId: string;
@@ -27,7 +29,7 @@ const END_SLACK = 48; // px from the bottom that count as "reached the end"
 /** The engine: picks the Template, drives its scroll value and plays the song. */
 export function PatrikaView({ templateId, data, song, onLeave }: PatrikaViewProps) {
   const template = getTemplate(templateId);
-  const viewport = useWindowDimensions();
+  const viewport = useAppSize();
   const reduceMotion = useReducedMotion();
   const scrollY = useSharedValue(0);
   const [atEnd, setAtEnd] = useState(false);
@@ -54,6 +56,7 @@ export function PatrikaView({ templateId, data, song, onLeave }: PatrikaViewProp
 
   return (
     <Animated.View style={[styles.fill, { backgroundColor: template.ground }, fadeStyle]}>
+      <StatusBar style={template.statusBar} />
       {Backdrop ? <View style={StyleSheet.absoluteFill} pointerEvents="none"><Backdrop {...props} /></View> : null}
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false}>
         <Content {...props} />

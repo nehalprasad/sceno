@@ -1,14 +1,11 @@
 import { ReactNode, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { router } from 'expo-router';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, LangToggle, Txt } from '@/components/ui';
-import { useLang } from '@/i18n';
-import { colors, radius } from '@/theme';
+import { colors, radius, WEB_COLUMN } from '@/theme';
 
 /** Back link left, language right, as on every inner screen of the canvas. */
 export function TopBar({ left, right, onBack }: { left?: ReactNode; right?: ReactNode; onBack?: () => void }) {
-  const { t } = useLang();
   return (
     <View style={styles.top}>
       {left ?? <BackButton onPress={onBack} />}
@@ -57,8 +54,11 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>{children}</View>
+      {/* Lift the sheet above the keyboard so its fields stay visible (Android's Modal resizes by itself). */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, Platform.OS === 'web' && styles.sheetWeb, { paddingBottom: insets.bottom + 16 }]}>{children}</View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -87,6 +87,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: '#EFE6DA' },
   scrim: { flex: 1, backgroundColor: 'rgba(42,26,20,0.45)' },
+  sheetWeb: { width: '100%', maxWidth: WEB_COLUMN, alignSelf: 'center' },
   sheet: { backgroundColor: colors.ivory, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, gap: 14 },
   toast: { position: 'absolute', bottom: 110, alignSelf: 'center', backgroundColor: colors.ink, paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill },
   seg: { flexDirection: 'row', gap: 8 },

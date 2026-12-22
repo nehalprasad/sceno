@@ -17,7 +17,7 @@ export default function Dashboard() {
   const { data: subs, reload: reloadSubs } = useAsync(() => events.subEvents(celebrationId), [celebrationId]);
   const { data: s, reload: reloadStats } = useAsync(() => admin.stats(celebrationId), [celebrationId]);
   // Refresh after editing a part or moderating, when this screen comes back into view.
-  useFocusEffect(useCallback(() => { reloadSubs(); reloadStats(); reload(); }, []));
+  useFocusEffect(useCallback(() => { reloadSubs(); reloadStats(); reload(); }, [reloadSubs, reloadStats, reload]));
   const n = now();
 
   return (
@@ -63,7 +63,7 @@ export default function Dashboard() {
         </View>
         <View style={styles.list}>
           {(subs ?? []).map((x, i) => {
-            const st = new Date(x.startsAt); const end = x.endsAt ? new Date(x.endsAt) : undefined;
+            const st = new Date(x.startsAt);
             const ps = partStatus(x.startsAt, x.endsAt, n, x.timeTbd); const live = ps === 'live'; const done = ps === 'done';
             const status = live ? t('common.liveNow') : done ? `${dayMonth(t, st, true)} · ${t('common.done')}` :
               sameDay(st, n) && st.getHours() >= 17 ? t('dash.tonight', { time: hhmm(st) }) : `${dayMonth(t, st, true)} ${hhmm(st)}`;

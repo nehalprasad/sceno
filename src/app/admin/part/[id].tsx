@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,7 +10,7 @@ import { PartCover } from '@/components/PartCover';
 import { useLang } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { admin, events, InviteMedia } from '@/services';
-import { colors, fonts, fontsFor, radius } from '@/theme';
+import { colors, fontsFor, radius } from '@/theme';
 
 const ACCENTS = ['#F2C14E', '#A3B57A', '#C9A9E0', '#E8A0B4', '#D9B8BD', '#8FB8DE', '#F4A261'];
 

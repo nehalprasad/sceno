@@ -3,6 +3,8 @@
  * EXPO_PUBLIC_USE_EMULATOR=1 points everything at the local Emulator Suite instead of the cloud.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { Auth, connectAuthEmulator, getAuth, initializeAuth } from 'firebase/auth';
@@ -22,8 +24,26 @@ const config = {
 
 export const firebaseEnabled = !!(config.apiKey && config.projectId);
 const useEmulator = env.EXPO_PUBLIC_USE_EMULATOR === '1';
-/** On a real phone set EXPO_PUBLIC_EMULATOR_HOST to the Mac's LAN IP. */
-const emuHost = env.EXPO_PUBLIC_EMULATOR_HOST || '127.0.0.1';
+/**
+ * Where the emulators run. EXPO_PUBLIC_EMULATOR_HOST wins; otherwise the Mac the app's code came from, so a
+ * phone that scanned the dev-server QR on the same Wi-Fi reaches them too (127.0.0.1 would be the phone itself).
+ */
+function devHost(): string {
+  if (env.EXPO_PUBLIC_EMULATOR_HOST) return env.EXPO_PUBLIC_EMULATOR_HOST;
+  if (Platform.OS === 'web') return typeof location !== 'undefined' && location.hostname ? location.hostname : '127.0.0.1';
+  const hostUri = Constants.expoConfig?.hostUri; // "192.168.1.36:8082"
+  return hostUri ? hostUri.replace(/:\d+$/, '') : '127.0.0.1';
+}
+const emuHost = useEmulator ? devHost() : '127.0.0.1';
+
+/**
+ * Download URLs are stored whole, with the host of the device that made them. In emulator mode, swap a local
+ * host for emuHost so photos uploaded from the simulator also load on a phone. Cloud URLs pass through.
+ */
+export function emuUrl<T extends string | undefined | null>(u: T): T {
+  if (!useEmulator || !u) return u;
+  return u.replace(/^http:\/\/(127\.0\.0\.1|localhost)(?=:\d+\/)/, `http://${emuHost}`) as T;
+}
 export const REGION = 'asia-south1';
 
 let cache: { app: FirebaseApp; auth: Auth; db: Firestore; storage: FirebaseStorage; fns: Functions } | null = null;
